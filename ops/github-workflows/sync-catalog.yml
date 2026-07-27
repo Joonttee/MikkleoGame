@@ -4,8 +4,10 @@ name: Sync catalog (games + YouTube playlists)
 # 1) Подтягивает новые игры, которые стример залил без доступа к репе
 #    (Pantry/jsonbin, см. data/remote.json -> gamesUrl, upload_playnite_remote.py / uploader.html)
 #    в data/games.json (git-история, обложки, флаги MP/Coop).
-# 2) Сопоставляет игры с плейлистами YouTube-канала @mikkleostream через
-#    официальный YouTube Data API v3 (нужен секрет YOUTUBE_API_KEY, см. README).
+# 2) Сопоставляет игры с плейлистами YouTube-канала @mikkleostream — БЕЗ
+#    ключей и аккаунтов, парсит публичную страницу /playlists (опционально
+#    можно завести секрет YOUTUBE_API_KEY, тогда используется официальный API,
+#    но это не обязательно, см. README).
 # 3) Применяет курируемые флаги MP/Coop (data/mp_coop.json) и синкает обложки.
 # 4) Если что-то изменилось — коммитит и пушит прямо в текущую ветку.
 #
@@ -49,7 +51,7 @@ jobs:
         run: |
           python scripts/apply_multiplayer_flags.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
 
-      - name: Сопоставить игры с плейлистами YouTube-канала
+      - name: Сопоставить игры с плейлистами YouTube-канала (без ключей — скраппинг публичной страницы; опционально YOUTUBE_API_KEY, если задан секрет)
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |

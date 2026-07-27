@@ -3,36 +3,32 @@
 Mikkleo Games — sync_youtube_playlists.py
 
 Автоматически сопоставляет игры каталога с плейлистами канала
-Mikkleo: Stream (https://www.youtube.com/@mikkleostream) через официальный
-YouTube Data API v3 и обновляет data/youtube_playlists.json + youtubePlaylistId
-в data/games.json (кнопка «🎬 Прохождение на YouTube» в карточке).
+Mikkleo: Stream (https://www.youtube.com/@mikkleostream) и обновляет
+data/youtube_playlists.json + youtubePlaylistId в data/games.json (кнопка
+«🎬 Прохождение на YouTube» в карточке).
 
-Нужен бесплатный API-ключ (Google Cloud Console -> включить "YouTube Data API v3"
--> Credentials -> API key), передаётся через переменную окружения YOUTUBE_API_KEY
-(в GitHub Actions — из Secrets, см. .github/workflows/sync-catalog.yml).
-Квота: 1 юнит на channels.list + ~1 юнит на страницу playlists.list — при
-~30-40 плейлистах укладывается в пару юнитов, дневная бесплатная квота 10000.
+Работает БЕЗ ключей и аккаунтов: парсит публичную страницу
+https://www.youtube.com/@<handle>/playlists — те же данные, что видит любой
+посетитель без входа в аккаунт. Дозагружает список через тот же публичный
+"continuation" запрос, что использует сама страница при скролле (без токенов
+пользователя, только публичный ключ веб-клиента, зашитый в саму страницу).
 
-Что делает:
-1. Получает channelId канала по handle (forHandle=mikkleostream).
-2. Забирает ВСЕ плейлисты канала (с пагинацией).
-3. Для каждой игры без youtubePlaylistId ищет плейлист с точно совпадающим
-   (после нормализации) названием или названием, начинающимся с названия игры
-   — только такие high-confidence совпадения применяются автоматически.
-4. Слабые/неоднозначные совпадения не применяются — выводятся в отчёт
-   (и в $GITHUB_STEP_SUMMARY, если запущено в CI), чтобы дописать их руками в
-   data/youtube_playlists.json.
-5. Мержит новые high-confidence совпадения в data/youtube_playlists.json
-   (curated-файл, ручные записи не трогает и не перезаписывает), затем
-   вызывает apply_youtube_playlists.py, чтобы прописать youtubePlaylistId
-   в data/games.json и пересобрать assets/js/data.js.
+Если позже захочется больше надёжности — можно завести бесплатный
+YOUTUBE_API_KEY (Google Cloud Console -> YouTube Data API v3) и положить его
+в GitHub Secrets: скрипт автоматически предпочтёт официальный API, если
+переменная окружения задана, и скраппинг не понадобится. Но по умолчанию
+ничего заводить не нужно.
 
-Ничего не удаляет: если API вернул меньше плейлистов, чем было (канал
-переименовал/удалил плейлист), старые записи в youtube_playlists.json
-остаются как есть — их можно поправить только руками.
+Ограничения скраппинга (осознанный компромисс за отсутствие ключей):
+- YouTube может менять вёрстку/внутренний формат ответа — тогда шаг тихо
+  ничего не найдёт (сообщение в лог), остальная автоматизация не пострадает.
+- Датацентровые IP (в т.ч. GitHub Actions) иногда получают "заглушку" вместо
+  данных — тоже трактуется как "не найдено", без падения.
+- Совпадения применяются только high-confidence (точное или "название игры
+  как префикс названия плейлиста"), чтобы не подставить не тот плейлист.
 
 Запуск:
-  YOUTUBE_API_KEY=... python scripts/sync_youtube_playlists.py [--dry-run]
+  python scripts/sync_youtube_playlists.py [--dry-run] [--handle mikkleostream]
 """
 import argparse
 import json
@@ -50,10 +46,190 @@ PLAYLISTS_JSON = ROOT / "data" / "youtube_playlists.json"
 CHANNEL_HANDLE = "mikkleostream"
 API_BASE = "https://www.googleapis.com/youtube/v3"
 
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+BROWSE_HEADERS = {
+    "User-Agent": UA,
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
 
 def normalize_title(s: str) -> str:
     return re.sub(r"[^0-9a-zA-Zа-яА-ЯёЁ]", "", s or "").lower()
 
+
+# ---------------------------------------------------------------------------
+# Общее: извлечение текста из title-объекта YouTube ({"simpleText": ...} или
+# {"runs": [{"text": ...}, ...]})
+# ---------------------------------------------------------------------------
+
+def extract_text(title_obj) -> str:
+    if not isinstance(title_obj, dict):
+        return ""
+    if "simpleText" in title_obj:
+        return str(title_obj["simpleText"])
+    runs = title_obj.get("runs")
+    if isinstance(runs, list):
+        return "".join(str(r.get("text", "")) for r in runs if isinstance(r, dict))
+    return ""
+
+
+def find_balanced_json(text: str, start_idx: int):
+    """Начиная с text[start_idx] (должен быть '{' или '['), возвращает
+    подстроку сбалансированного JSON-объекта/массива, учитывая строки и
+    экранирование, либо None."""
+    if start_idx >= len(text):
+        return None
+    open_ch = text[start_idx]
+    close_ch = {"{": "}", "[": "]"}.get(open_ch)
+    if not close_ch:
+        return None
+    depth = 0
+    in_string = False
+    escape = False
+    for i in range(start_idx, len(text)):
+        ch = text[i]
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+            continue
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return text[start_idx : i + 1]
+    return None
+
+
+def extract_json_after(html: str, marker: str):
+    """Ищет marker в html и парсит следующий за ним сбалансированный JSON
+    объект/массив (первый '{' или '[' после marker)."""
+    idx = html.find(marker)
+    if idx == -1:
+        return None
+    j = idx + len(marker)
+    # найти первый '{' или '[' после маркера
+    while j < len(html) and html[j] not in "{[":
+        j += 1
+    if j >= len(html):
+        return None
+    raw = find_balanced_json(html, j)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Генерический обход дерева ytInitialData: ищем ЛЮБОЙ dict, где есть и
+# playlistId, и title — не завязываемся на конкретное имя renderer'а
+# (gridPlaylistRenderer / playlistRenderer / lockupViewModel и т.п.),
+# т.к. YouTube их периодически меняет.
+# ---------------------------------------------------------------------------
+
+def walk_playlists(node, out: dict):
+    if isinstance(node, dict):
+        pid = node.get("playlistId")
+        if isinstance(pid, str) and pid.startswith("PL") and len(pid) > 10:
+            title = extract_text(node.get("title")) or extract_text(node.get("headline"))
+            if title and pid not in out:
+                out[pid] = title
+        for v in node.values():
+            walk_playlists(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            walk_playlists(v, out)
+
+
+def find_continuation_token(node):
+    """Ищет continuationEndpoint.continuationCommand.token где-то в дереве."""
+    if isinstance(node, dict):
+        cmd = (node.get("continuationEndpoint") or {}).get("continuationCommand")
+        if isinstance(cmd, dict) and cmd.get("token"):
+            return cmd["token"]
+        for v in node.values():
+            found = find_continuation_token(v)
+            if found:
+                return found
+    elif isinstance(node, list):
+        for v in node:
+            found = find_continuation_token(v)
+            if found:
+                return found
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Способ 1 (по умолчанию, без ключей): скраппинг публичной страницы каналa
+# ---------------------------------------------------------------------------
+
+def scrape_playlists(handle: str) -> dict:
+    url = f"https://www.youtube.com/@{handle}/playlists"
+    req = urllib.request.Request(url, headers=BROWSE_HEADERS)
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        html = resp.read().decode("utf-8", errors="ignore")
+
+    if "consent.youtube.com" in html and "ytInitialData" not in html:
+        raise RuntimeError("YouTube показал страницу согласия на cookies вместо контента (гео/консент-блок)")
+
+    initial_data = extract_json_after(html, "var ytInitialData = ")
+    if initial_data is None:
+        initial_data = extract_json_after(html, 'window["ytInitialData"] = ')
+    if initial_data is None:
+        raise RuntimeError("Не найден ytInitialData в HTML — вёрстка YouTube изменилась или запрос заблокирован")
+
+    playlists: dict = {}
+    walk_playlists(initial_data, playlists)
+
+    api_key_m = re.search(r'"INNERTUBE_API_KEY":"([^"]+)"', html)
+    context = extract_json_after(html, '"INNERTUBE_CONTEXT":')
+    token = find_continuation_token(initial_data)
+
+    # Дозагрузка (continuation) — до 15 страниц с защитой от зацикливания
+    if api_key_m and context and token:
+        innertube_key = api_key_m.group(1)
+        seen_tokens = set()
+        for _ in range(15):
+            if not token or token in seen_tokens:
+                break
+            seen_tokens.add(token)
+            body = json.dumps({"context": context, "continuation": token}).encode("utf-8")
+            req2 = urllib.request.Request(
+                f"https://www.youtube.com/youtubei/v1/browse?key={innertube_key}&prettyPrint=false",
+                data=body,
+                method="POST",
+                headers={**BROWSE_HEADERS, "Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(req2, timeout=25) as resp2:
+                    page = json.loads(resp2.read().decode("utf-8", errors="ignore"))
+            except Exception:
+                break
+            before = len(playlists)
+            walk_playlists(page, playlists)
+            new_token = find_continuation_token(page)
+            if len(playlists) == before and new_token == token:
+                break  # не прогрессируем — выходим, чтобы не зациклиться
+            token = new_token
+
+    return playlists
+
+
+# ---------------------------------------------------------------------------
+# Способ 2 (опциональный, если задан YOUTUBE_API_KEY): официальный API
+# ---------------------------------------------------------------------------
 
 def api_get(path: str, params: dict) -> dict:
     url = f"{API_BASE}/{path}?{urllib.parse.urlencode(params)}"
@@ -62,61 +238,71 @@ def api_get(path: str, params: dict) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def get_channel_id(api_key: str, handle: str) -> str:
+def fetch_playlists_via_api(api_key: str, handle: str) -> dict:
     data = api_get("channels", {"part": "id", "forHandle": handle, "key": api_key})
     items = data.get("items") or []
     if not items:
         raise RuntimeError(f"Канал с handle @{handle} не найден через API")
-    return items[0]["id"]
+    channel_id = items[0]["id"]
 
-
-def get_all_playlists(api_key: str, channel_id: str) -> list:
-    playlists = []
+    playlists: dict = {}
     page_token = None
     while True:
-        params = {
-            "part": "snippet",
-            "channelId": channel_id,
-            "maxResults": 50,
-            "key": api_key,
-        }
+        params = {"part": "snippet", "channelId": channel_id, "maxResults": 50, "key": api_key}
         if page_token:
             params["pageToken"] = page_token
         data = api_get("playlists", params)
         for item in data.get("items", []):
-            playlists.append({
-                "id": item["id"],
-                "title": (item.get("snippet") or {}).get("title") or "",
-            })
+            pid = item["id"]
+            title = (item.get("snippet") or {}).get("title") or ""
+            if title:
+                playlists[pid] = title
         page_token = data.get("nextPageToken")
         if not page_token:
             break
     return playlists
 
 
-def find_match(game_title: str, playlists: list):
-    """Возвращает (playlist, confidence) или (None, None).
+def get_all_playlists(handle: str) -> dict:
+    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if api_key:
+        try:
+            playlists = fetch_playlists_via_api(api_key, handle)
+            print(f"[i] Плейлисты получены через официальный YouTube Data API v3 ({len(playlists)})")
+            return playlists
+        except Exception as e:
+            print(f"[!] YouTube Data API не сработал ({e}), пробую публичный скраппинг…", file=sys.stderr)
+    playlists = scrape_playlists(handle)
+    print(f"[i] Плейлисты получены скраппингом публичной страницы канала ({len(playlists)})")
+    return playlists
+
+
+# ---------------------------------------------------------------------------
+# Сопоставление игр с плейлистами
+# ---------------------------------------------------------------------------
+
+def find_match(game_title: str, playlists: dict):
+    """Возвращает (playlistId, title, confidence) или (None, None, None).
     confidence: 'exact' — нормализованные названия совпали полностью;
-                'prefix' — плейлист начинается с названия игры (после нормализации),
-                           остаток минимум 0 символов (тоже считается точным началом).
+                'prefix' — плейлист начинается с названия игры (после нормализации).
     Слишком короткие названия игр (<4 значащих символа) не матчим — риск ложных срабатываний."""
     norm_game = normalize_title(game_title)
     if len(norm_game) < 4:
-        return None, None
+        return None, None, None
     exact, prefix = [], []
-    for pl in playlists:
-        norm_pl = normalize_title(pl["title"])
+    for pid, title in playlists.items():
+        norm_pl = normalize_title(title)
         if not norm_pl:
             continue
         if norm_pl == norm_game:
-            exact.append(pl)
+            exact.append((pid, title))
         elif norm_pl.startswith(norm_game):
-            prefix.append(pl)
+            prefix.append((pid, title))
     if len(exact) == 1:
-        return exact[0], "exact"
+        return exact[0][0], exact[0][1], "exact"
     if not exact and len(prefix) == 1:
-        return prefix[0], "prefix"
-    return None, None  # неоднозначно (0 или >1 совпадений) — не рискуем
+        return prefix[0][0], prefix[0][1], "prefix"
+    return None, None, None  # неоднозначно (0 или >1 совпадений) — не рискуем
 
 
 def main() -> int:
@@ -125,22 +311,16 @@ def main() -> int:
     parser.add_argument("--handle", default=CHANNEL_HANDLE, help="YouTube handle канала (без @)")
     args = parser.parse_args()
 
-    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
-    if not api_key:
-        print("[i] YOUTUBE_API_KEY не задан — пропускаю синхронизацию плейлистов (не ошибка)")
-        return 0
-
     try:
-        channel_id = get_channel_id(api_key, args.handle)
-        playlists = get_all_playlists(api_key, channel_id)
-    except urllib.error.HTTPError as e:
-        print(f"[!] YouTube API HTTP {e.code}: {e.read().decode(errors='ignore')[:300]}", file=sys.stderr)
-        return 0
+        playlists = get_all_playlists(args.handle)
     except Exception as e:
-        print(f"[!] Не удалось получить плейлисты: {e}", file=sys.stderr)
+        print(f"[!] Не удалось получить плейлисты канала (@{args.handle}): {e}", file=sys.stderr)
+        print("[i] Пропускаю этот шаг — не критично, остальная синхронизация продолжится в других шагах workflow", file=sys.stderr)
         return 0
 
-    print(f"[i] Канал @{args.handle} -> {channel_id}, плейлистов: {len(playlists)}")
+    if not playlists:
+        print("[i] Плейлисты не найдены (пусто) — пропускаю")
+        return 0
 
     cfg = json.loads(PLAYLISTS_JSON.read_text(encoding="utf-8")) if PLAYLISTS_JSON.exists() else {"playlists": {}}
     curated = cfg.setdefault("playlists", {})
@@ -155,10 +335,10 @@ def main() -> int:
             continue
         if title in curated and curated[title]:
             continue  # уже курировано вручную
-        pl, confidence = find_match(title, playlists)
-        if pl:
-            new_matches[title] = pl["id"]
-            print(f"[✓] ({confidence}) '{title}' -> {pl['title']!r} ({pl['id']})")
+        pid, pl_title, confidence = find_match(title, playlists)
+        if pid:
+            new_matches[title] = pid
+            print(f"[✓] ({confidence}) '{title}' -> {pl_title!r} ({pid})")
         else:
             unmatched.append(title)
 

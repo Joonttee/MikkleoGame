@@ -124,12 +124,16 @@ python scripts/sync_covers.py
 `data/youtube_playlists.json` (см. раздел про YouTube ниже). `--dry-run` —
 только показать.
 
-### `YOUTUBE_API_KEY=... python scripts/sync_youtube_playlists.py`
-Через официальный YouTube Data API v3 находит для игр без плейлиста
-high-confidence совпадения среди плейлистов канала и дописывает их в
-`data/youtube_playlists.json` (не трогая ручные записи), затем применяет их.
-Без `YOUTUBE_API_KEY` тихо ничего не делает (не ошибка) — удобно гонять в CI,
-где секрет может быть не задан.
+### `python scripts/sync_youtube_playlists.py`
+Находит для игр без плейлиста high-confidence совпадения среди плейлистов
+канала и дописывает их в `data/youtube_playlists.json` (не трогая ручные
+записи), затем применяет их. **Ключей и аккаунтов не требует** — парсит
+публичную страницу `https://www.youtube.com/@mikkleostream/playlists` (то же,
+что видит любой посетитель без входа). Если страница недоступна/сменила
+разметку — шаг просто ничего не находит и не падает, остальная
+синхронизация продолжается. Опционально: если задать `YOUTUBE_API_KEY`
+(переменная окружения), скрипт предпочтёт официальный YouTube Data API v3 —
+но заводить его не обязательно.
 
 Все четыре скрипта объединены в `.github/workflows/sync-catalog.yml` —
 см. раздел **🤖 Автоматическая синхронизация** ниже.
@@ -214,28 +218,29 @@ python scripts/sync_covers.py
    / `uploader.html` без доступа к репе, и аддитивно мержит их в `data/games.json`.
 2. **`apply_multiplayer_flags.py`** — проставляет курируемые флаги 🕹️/🤝 из
    `data/mp_coop.json` (если добавили туда новый тайтл вручную).
-3. **`sync_youtube_playlists.py`** — через YouTube Data API v3 ищет для игр без
-   `youtubePlaylistId` плейлисты канала с точно совпадающим названием и
-   дописывает high-confidence совпадения в `data/youtube_playlists.json` +
-   применяет их к `data/games.json`. Требует секрет `YOUTUBE_API_KEY` — без
-   него шаг просто ничего не делает (не роняет workflow).
+3. **`sync_youtube_playlists.py`** — парсит публичную страницу плейлистов
+   канала (без ключей и логина) и ищет для игр без `youtubePlaylistId`
+   плейлисты с точно совпадающим названием; дописывает high-confidence
+   совпадения в `data/youtube_playlists.json` + применяет их к `data/games.json`.
+   Если YouTube изменил вёрстку/заблокировал запрос — шаг просто ничего не
+   находит и не роняет workflow.
 4. **`sync_covers.py`** — досинковывает обложки по имени файла в `covers/`.
 5. Если что-то реально изменилось — коммит `chore: auto-sync catalog (games + youtube playlists)`
    и `git push` в ту же ветку.
 
 ### Настройка (один раз)
 
-1. **YouTube API ключ** (бесплатно, квота 10 000 юнитов/день):
-   - [Google Cloud Console](https://console.cloud.google.com/) → создать проект →
-     включить **YouTube Data API v3** → Credentials → Create API key.
-   - В репозитории: `Settings → Secrets and variables → Actions → New repository secret`
-     → имя `YOUTUBE_API_KEY`, значение — сам ключ.
-   - Без этого секрета всё остальное (новые игры, обложки, MP/Coop) продолжит
-     синхронизироваться, просто плейлисты не будут автоматически находиться.
-2. **`data/remote.json`** уже настроен на Pantry (см. `STREAMER_NO_REPO.md`) —
+1. **`data/remote.json`** уже настроен на Pantry (см. `STREAMER_NO_REPO.md`) —
    отдельных действий не требуется, если стример уже туда заливает игры.
-3. Ничего дополнительно ставить не нужно — все скрипты на stdlib Python, `permissions: contents: write`
-   уже прописаны в workflow (нужно для `git push` от `GITHUB_TOKEN`).
+2. Ничего дополнительно ставить/заводить не нужно — все скрипты на stdlib
+   Python, ключи/аккаунты не требуются. `permissions: contents: write` уже
+   прописаны в workflow (нужно для `git push` от `GITHUB_TOKEN`).
+3. *(Опционально, необязательно)* Если скраппинг начнёт давать сбои (YouTube
+   меняет вёрстку время от времени) — можно завести бесплатный API-ключ
+   (Google Cloud Console → включить **YouTube Data API v3** → Credentials →
+   Create API key) и положить его в `Settings → Secrets and variables →
+   Actions` под именем `YOUTUBE_API_KEY` — скрипт автоматически предпочтёт
+   официальный API, если переменная задана.
 
 ### Ручной запуск и проверка перед мержем
 
@@ -243,7 +248,7 @@ python scripts/sync_covers.py
   что изменилось бы, но ничего не закоммитит (см. вкладку Summary запуска —
   туда пишутся списки новых игр и найденных плейлистов).
 - Локально то же самое: `python scripts/sync_remote_games.py --dry-run`,
-  `YOUTUBE_API_KEY=... python scripts/sync_youtube_playlists.py --dry-run`.
+  `python scripts/sync_youtube_playlists.py --dry-run`.
 - Если хочется ревью перед мержем вместо прямого пуша — замените последний шаг
   workflow на `peter-evans/create-pull-request` вместо `git push` (оставил
   прямой пуш по умолчанию для простоты, т.к. изменения — только данные, не код).
