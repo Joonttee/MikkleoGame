@@ -1,0 +1,26 @@
+{
+  "_comment": "Курируемые соответствия «игра -> плейлист YouTube-канала Mikkleo: Stream» (https://www.youtube.com/@mikkleostream). Применяется скриптом scripts/apply_youtube_playlists.py к data/games.json (проставляет youtubePlaylistId). Ключи — точные title из data/games.json (матч по нормализованному названию, как в mp_coop.json). Значение — ID плейлиста из его URL https://www.youtube.com/playlist?list=<ID>. Если у игры нет своего плейлиста (пока не сыграна на канале / прошла в рамках сборного плейлиста без отдельного тайтла в названии), карточка на сайте покажет ссылку-фолбэк на поиск по каналу.",
+  "playlists": {
+    "10 Second Ninja X": null,
+    "20 Minutes Till Dawn": "PLDIYtCx-VAew0HSawOS1bwXQmbCiFZrCo",
+    "Baldur's Gate 3": "PLDIYtCx-VAex5qYP-RHE8I2Q1cY3SFVgA",
+    "Dave the Diver": "PLDIYtCx-VAey8p33h8YrSqLKxqgB1DPYw",
+    "Disco Elysium": "PLDIYtCx-VAexjZGKEeTCiVNtL6oKGVSyX",
+    "Disco Elysium - The Final Cut": "PLDIYtCx-VAexjZGKEeTCiVNtL6oKGVSyX",
+    "Dota 2": "PLDIYtCx-VAeywTGJuchls2g5RTJ5QFp4A",
+    "ELDEN RING NIGHTREIGN": "PLXWziLoZ_6Vw",
+    "Genshin Impact": "PLDIYtCx-VAey2YcPViIdY2MnRmqFNM7f1",
+    "Hades": "PLDIYtCx-VAezJY91qeRcTtpAMTftFb43I",
+    "Hollow Knight": "PLDIYtCx-VAexADKWZ2867vcA2KvZ59EUU",
+    "Honkai: Star Rail": "PLDIYtCx-VAez2n2Vv5rUoWUJ31BjCXbDw",
+    "PEAK": "PLDIYtCx-VAezAkyN2-dG2OS_XUNKeHUlE",
+    "Persona 4 Golden": "PLDIYtCx-VAezd4Z8eWyZXJNl_9osHCqO_",
+    "Potionomics": "PLDIYtCx-VAeyf7B5HLw8pp-B1IBbdEq_m",
+    "Split Fiction": "PLDIYtCx-VAex5GVJ2gb2cDDIF639wRX2z",
+    "Stray": "PLDIYtCx-VAeyOyiTGJOe2JTbu2H-SuaaN",
+    "The Legend of Zelda: Tears of the Kingdom": "PLDIYtCx-VAexjD5GH03Kan3o979LcHhCo",
+    "Transistor": "PLDIYtCx-VAezukC3eIJ3OodyX0ihGtdxZ",
+    "Voidtrain": "PLDIYtCx-VAexvAcnCr1vawiInn6HHO277",
+    "Zenless Zone Zero": "PLDIYtCx-VAezmqVF-uQBnZNzc-tJT2-CL"
+  }
+}

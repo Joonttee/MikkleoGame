@@ -158,6 +158,22 @@ python scripts/sync_covers.py
 
 ---
 
+## 🎬 Ссылка «Прохождение на YouTube»
+
+Кнопка в карточке игры ведёт на **конкретный плейлист** канала [Mikkleo: Stream](https://www.youtube.com/@mikkleostream)
+с прохождением этой игры, а не на общий поиск/список плейлистов:
+
+- **Курируемое сопоставление:** `data/youtube_playlists.json` — список `{ "Название игры": "playlistId" }`
+  (ID берётся из URL плейлиста `https://www.youtube.com/playlist?list=<ID>`), применяется скриптом
+  `python scripts/apply_youtube_playlists.py`, который проставляет `youtubePlaylistId` в `data/games.json`.
+- Если у игры есть `youtubePlaylistId` → кнопка ведёт на `https://www.youtube.com/playlist?list=<id>`.
+- Если сопоставления ещё нет (игра не проходилась на канале / входит в сборный плейлист без отдельного
+  тайтла) → фолбэк на поиск по каналу `https://www.youtube.com/@mikkleostream/search?query=<Название>`.
+- Чтобы добавить новую игру: найти её плейлист на канале, дописать `"Название": "playlistId"` в
+  `data/youtube_playlists.json` и запустить скрипт (пересоберёт заодно `assets/js/data.js`).
+
+---
+
 ## 🔐 Админ-панель
 
 - Открыть: `Ctrl+Shift+A` или клик по шестерёнке (когда залогинен)
