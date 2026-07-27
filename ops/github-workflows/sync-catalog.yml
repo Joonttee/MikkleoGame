@@ -1,0 +1,78 @@
+name: Sync catalog (games + YouTube playlists)
+
+# Автоматизация:
+# 1) Подтягивает новые игры, которые стример залил без доступа к репе
+#    (Pantry/jsonbin, см. data/remote.json -> gamesUrl, upload_playnite_remote.py / uploader.html)
+#    в data/games.json (git-история, обложки, флаги MP/Coop).
+# 2) Сопоставляет игры с плейлистами YouTube-канала @mikkleostream через
+#    официальный YouTube Data API v3 (нужен секрет YOUTUBE_API_KEY, см. README).
+# 3) Применяет курируемые флаги MP/Coop (data/mp_coop.json) и синкает обложки.
+# 4) Если что-то изменилось — коммитит и пушит прямо в текущую ветку.
+#
+# Запускается раз в неделю по расписанию и вручную (Actions -> Run workflow).
+on:
+  schedule:
+    - cron: "0 6 * * 1" # каждый понедельник в 06:00 UTC (~13:00 Novosibirsk)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Только показать изменения, не коммитить"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-catalog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Подтянуть новые игры из удалённого хранилища (Pantry/jsonbin)
+        run: |
+          python scripts/sync_remote_games.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+
+      - name: Проставить курируемые флаги MP/Coop
+        run: |
+          python scripts/apply_multiplayer_flags.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+
+      - name: Сопоставить игры с плейлистами YouTube-канала
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          python scripts/sync_youtube_playlists.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+
+      - name: Досинковать обложки по именам файлов в covers/
+        run: |
+          python scripts/sync_covers.py
+
+      - name: Показать diff
+        run: |
+          git status --porcelain
+          git --no-pager diff --stat
+
+      - name: Commit & push
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "mikkleo-catalog-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/games.json data/youtube_playlists.json assets/js/data.js
+          if git diff --cached --quiet; then
+            echo "[i] Изменений нет — коммит не нужен"
+          else
+            git commit -m "chore: auto-sync catalog (games + youtube playlists) [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi

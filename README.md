@@ -112,6 +112,28 @@ npx serve .
 python scripts/sync_covers.py
 ```
 
+### `python scripts/sync_remote_games.py`
+Подтягивает игры, которые стример залил в Pantry/jsonbin без доступа к репе
+(`data/remote.json` → `gamesUrl`), и аддитивно мержит их в `data/games.json`
+(git-история, дальше на них можно навесить обложки/флаги/плейлисты). Ничего
+не удаляет и не перезаписывает существующие записи. `--dry-run` — только
+показать, что добавится.
+
+### `python scripts/apply_youtube_playlists.py`
+Проставляет `youtubePlaylistId` в `data/games.json` из курируемого
+`data/youtube_playlists.json` (см. раздел про YouTube ниже). `--dry-run` —
+только показать.
+
+### `YOUTUBE_API_KEY=... python scripts/sync_youtube_playlists.py`
+Через официальный YouTube Data API v3 находит для игр без плейлиста
+high-confidence совпадения среди плейлистов канала и дописывает их в
+`data/youtube_playlists.json` (не трогая ручные записи), затем применяет их.
+Без `YOUTUBE_API_KEY` тихо ничего не делает (не ошибка) — удобно гонять в CI,
+где секрет может быть не задан.
+
+Все четыре скрипта объединены в `.github/workflows/sync-catalog.yml` —
+см. раздел **🤖 Автоматическая синхронизация** ниже.
+
 ---
 
 ## 🎮 Добавление игры
@@ -171,6 +193,60 @@ python scripts/sync_covers.py
   тайтла) → фолбэк на поиск по каналу `https://www.youtube.com/@mikkleostream/search?query=<Название>`.
 - Чтобы добавить новую игру: найти её плейлист на канале, дописать `"Название": "playlistId"` в
   `data/youtube_playlists.json` и запустить скрипт (пересоберёт заодно `assets/js/data.js`).
+- Это сопоставление также подбирается **автоматически** — см. раздел ниже.
+
+---
+
+## 🤖 Автоматическая синхронизация (GitHub Actions)
+
+> ⚠️ Готовый workflow временно лежит в `ops/github-workflows/sync-catalog.yml`
+> вместо `.github/workflows/` — GitHub API не разрешает автоматизации создавать
+> файлы workflow без отдельного разрешения `workflows`. Один раз скопируй его
+> в `.github/workflows/sync-catalog.yml` через веб-интерфейс GitHub (инструкция
+> в `ops/github-workflows/README.md`), после чего можно удалить эту папку.
+
+`sync-catalog.yml` раз в неделю (понедельник 06:00 UTC) и по кнопке
+**Actions → Sync catalog → Run workflow** прогоняет всю цепочку и
+коммитит изменения прямо в текущую ветку:
+
+1. **`sync_remote_games.py`** — подтягивает новые игры из `gamesUrl`
+   (`data/remote.json`), которые стример залил через `upload_playnite_remote.py`
+   / `uploader.html` без доступа к репе, и аддитивно мержит их в `data/games.json`.
+2. **`apply_multiplayer_flags.py`** — проставляет курируемые флаги 🕹️/🤝 из
+   `data/mp_coop.json` (если добавили туда новый тайтл вручную).
+3. **`sync_youtube_playlists.py`** — через YouTube Data API v3 ищет для игр без
+   `youtubePlaylistId` плейлисты канала с точно совпадающим названием и
+   дописывает high-confidence совпадения в `data/youtube_playlists.json` +
+   применяет их к `data/games.json`. Требует секрет `YOUTUBE_API_KEY` — без
+   него шаг просто ничего не делает (не роняет workflow).
+4. **`sync_covers.py`** — досинковывает обложки по имени файла в `covers/`.
+5. Если что-то реально изменилось — коммит `chore: auto-sync catalog (games + youtube playlists)`
+   и `git push` в ту же ветку.
+
+### Настройка (один раз)
+
+1. **YouTube API ключ** (бесплатно, квота 10 000 юнитов/день):
+   - [Google Cloud Console](https://console.cloud.google.com/) → создать проект →
+     включить **YouTube Data API v3** → Credentials → Create API key.
+   - В репозитории: `Settings → Secrets and variables → Actions → New repository secret`
+     → имя `YOUTUBE_API_KEY`, значение — сам ключ.
+   - Без этого секрета всё остальное (новые игры, обложки, MP/Coop) продолжит
+     синхронизироваться, просто плейлисты не будут автоматически находиться.
+2. **`data/remote.json`** уже настроен на Pantry (см. `STREAMER_NO_REPO.md`) —
+   отдельных действий не требуется, если стример уже туда заливает игры.
+3. Ничего дополнительно ставить не нужно — все скрипты на stdlib Python, `permissions: contents: write`
+   уже прописаны в workflow (нужно для `git push` от `GITHUB_TOKEN`).
+
+### Ручной запуск и проверка перед мержем
+
+- **Actions → Sync catalog → Run workflow** с галочкой `dry_run` — покажет,
+  что изменилось бы, но ничего не закоммитит (см. вкладку Summary запуска —
+  туда пишутся списки новых игр и найденных плейлистов).
+- Локально то же самое: `python scripts/sync_remote_games.py --dry-run`,
+  `YOUTUBE_API_KEY=... python scripts/sync_youtube_playlists.py --dry-run`.
+- Если хочется ревью перед мержем вместо прямого пуша — замените последний шаг
+  workflow на `peter-evans/create-pull-request` вместо `git push` (оставил
+  прямой пуш по умолчанию для простоты, т.к. изменения — только данные, не код).
 
 ---
 
