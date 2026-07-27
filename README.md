@@ -112,6 +112,32 @@ npx serve .
 python scripts/sync_covers.py
 ```
 
+### `python scripts/sync_remote_games.py`
+Подтягивает игры, которые стример залил в Pantry/jsonbin без доступа к репе
+(`data/remote.json` → `gamesUrl`), и аддитивно мержит их в `data/games.json`
+(git-история, дальше на них можно навесить обложки/флаги/плейлисты). Ничего
+не удаляет и не перезаписывает существующие записи. `--dry-run` — только
+показать, что добавится.
+
+### `python scripts/apply_youtube_playlists.py`
+Проставляет `youtubePlaylistId` в `data/games.json` из курируемого
+`data/youtube_playlists.json` (см. раздел про YouTube ниже). `--dry-run` —
+только показать.
+
+### `python scripts/sync_youtube_playlists.py`
+Находит для игр без плейлиста high-confidence совпадения среди плейлистов
+канала и дописывает их в `data/youtube_playlists.json` (не трогая ручные
+записи), затем применяет их. **Ключей и аккаунтов не требует** — парсит
+публичную страницу `https://www.youtube.com/@mikkleostream/playlists` (то же,
+что видит любой посетитель без входа). Если страница недоступна/сменила
+разметку — шаг просто ничего не находит и не падает, остальная
+синхронизация продолжается. Опционально: если задать `YOUTUBE_API_KEY`
+(переменная окружения), скрипт предпочтёт официальный YouTube Data API v3 —
+но заводить его не обязательно.
+
+Все четыре скрипта объединены в `.github/workflows/sync-catalog.yml` —
+см. раздел **🤖 Автоматическая синхронизация** ниже.
+
 ---
 
 ## 🎮 Добавление игры
@@ -155,6 +181,77 @@ python scripts/sync_covers.py
   Игры с обоими режимами (Destiny 2, Elden Ring…) показаны в обеих вкладках.
 - Бейджи 🕹️ MP / 🤝 Coop видны на карточках и в модалке игры.
 - Стример может исправить любой флаг кнопками 🕹️/🤝 в админке — оверрайд имеет приоритет над дефолтом каталога.
+
+---
+
+## 🎬 Ссылка «Прохождение на YouTube»
+
+Кнопка в карточке игры ведёт на **конкретный плейлист** канала [Mikkleo: Stream](https://www.youtube.com/@mikkleostream)
+с прохождением этой игры, а не на общий поиск/список плейлистов:
+
+- **Курируемое сопоставление:** `data/youtube_playlists.json` — список `{ "Название игры": "playlistId" }`
+  (ID берётся из URL плейлиста `https://www.youtube.com/playlist?list=<ID>`), применяется скриптом
+  `python scripts/apply_youtube_playlists.py`, который проставляет `youtubePlaylistId` в `data/games.json`.
+- Если у игры есть `youtubePlaylistId` → кнопка ведёт на `https://www.youtube.com/playlist?list=<id>`.
+- Если сопоставления ещё нет (игра не проходилась на канале / входит в сборный плейлист без отдельного
+  тайтла) → фолбэк на поиск по каналу `https://www.youtube.com/@mikkleostream/search?query=<Название>`.
+- Чтобы добавить новую игру: найти её плейлист на канале, дописать `"Название": "playlistId"` в
+  `data/youtube_playlists.json` и запустить скрипт (пересоберёт заодно `assets/js/data.js`).
+- Это сопоставление также подбирается **автоматически** — см. раздел ниже.
+
+---
+
+## 🤖 Автоматическая синхронизация (GitHub Actions)
+
+> ⚠️ Готовый workflow временно лежит в `ops/github-workflows/sync-catalog.yml`
+> вместо `.github/workflows/` — GitHub API не разрешает автоматизации создавать
+> файлы workflow без отдельного разрешения `workflows`. Один раз скопируй его
+> в `.github/workflows/sync-catalog.yml` через веб-интерфейс GitHub (инструкция
+> в `ops/github-workflows/README.md`), после чего можно удалить эту папку.
+
+`sync-catalog.yml` раз в неделю (понедельник 06:00 UTC) и по кнопке
+**Actions → Sync catalog → Run workflow** прогоняет всю цепочку и
+коммитит изменения прямо в текущую ветку:
+
+1. **`sync_remote_games.py`** — подтягивает новые игры из `gamesUrl`
+   (`data/remote.json`), которые стример залил через `upload_playnite_remote.py`
+   / `uploader.html` без доступа к репе, и аддитивно мержит их в `data/games.json`.
+2. **`apply_multiplayer_flags.py`** — проставляет курируемые флаги 🕹️/🤝 из
+   `data/mp_coop.json` (если добавили туда новый тайтл вручную).
+3. **`sync_youtube_playlists.py`** — парсит публичную страницу плейлистов
+   канала (без ключей и логина) и ищет для игр без `youtubePlaylistId`
+   плейлисты с точно совпадающим названием; дописывает high-confidence
+   совпадения в `data/youtube_playlists.json` + применяет их к `data/games.json`.
+   Если YouTube изменил вёрстку/заблокировал запрос — шаг просто ничего не
+   находит и не роняет workflow.
+4. **`sync_covers.py`** — досинковывает обложки по имени файла в `covers/`.
+5. Если что-то реально изменилось — коммит `chore: auto-sync catalog (games + youtube playlists)`
+   и `git push` в ту же ветку.
+
+### Настройка (один раз)
+
+1. **`data/remote.json`** уже настроен на Pantry (см. `STREAMER_NO_REPO.md`) —
+   отдельных действий не требуется, если стример уже туда заливает игры.
+2. Ничего дополнительно ставить/заводить не нужно — все скрипты на stdlib
+   Python, ключи/аккаунты не требуются. `permissions: contents: write` уже
+   прописаны в workflow (нужно для `git push` от `GITHUB_TOKEN`).
+3. *(Опционально, необязательно)* Если скраппинг начнёт давать сбои (YouTube
+   меняет вёрстку время от времени) — можно завести бесплатный API-ключ
+   (Google Cloud Console → включить **YouTube Data API v3** → Credentials →
+   Create API key) и положить его в `Settings → Secrets and variables →
+   Actions` под именем `YOUTUBE_API_KEY` — скрипт автоматически предпочтёт
+   официальный API, если переменная задана.
+
+### Ручной запуск и проверка перед мержем
+
+- **Actions → Sync catalog → Run workflow** с галочкой `dry_run` — покажет,
+  что изменилось бы, но ничего не закоммитит (см. вкладку Summary запуска —
+  туда пишутся списки новых игр и найденных плейлистов).
+- Локально то же самое: `python scripts/sync_remote_games.py --dry-run`,
+  `python scripts/sync_youtube_playlists.py --dry-run`.
+- Если хочется ревью перед мержем вместо прямого пуша — замените последний шаг
+  workflow на `peter-evans/create-pull-request` вместо `git push` (оставил
+  прямой пуш по умолчанию для простоты, т.к. изменения — только данные, не код).
 
 ---
 

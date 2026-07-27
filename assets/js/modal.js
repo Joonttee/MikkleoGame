@@ -90,7 +90,13 @@ export function openModal(game, showToast) {
     el.steamLink.textContent = '🛒 Открыть в Steam';
   }
 
-  el.ytLink.href = `https://www.youtube.com/@mikkleostream/playlists?query=${qTitle}`;
+  if (game.youtubePlaylistId) {
+    // Точная ссылка на плейлист с прохождением именно этой игры
+    el.ytLink.href = `https://www.youtube.com/playlist?list=${encodeURIComponent(game.youtubePlaylistId)}`;
+  } else {
+    // Фолбэк: поиск по каналу, если плейлист ещё не сопоставлен вручную
+    el.ytLink.href = `https://www.youtube.com/@mikkleostream/search?query=${qTitle}`;
+  }
 
   el.shareBtn.onclick = async () => {
     const shareUrl = window.location.origin + window.location.pathname + '#game-' + game.id;
