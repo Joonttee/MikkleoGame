@@ -116,6 +116,8 @@ body::before{
 .tab-btn.active-in_progress{background:rgba(107,231,255,.18);color:var(--accent);font-weight:900;border-color:var(--accent);box-shadow:0 4px 16px var(--accent-glow)}
 .tab-btn.active-completed{background:rgba(124,255,178,.2);color:var(--accent2);font-weight:900;border-color:var(--accent2);box-shadow:0 4px 16px var(--accent2-glow)}
 .tab-btn.active-planned{background:rgba(255,184,0,.2);color:var(--warning);font-weight:900;border-color:var(--warning);box-shadow:0 4px 16px rgba(255,184,0,.25)}
+.tab-btn.active-dropped{background:rgba(255,107,107,.2);color:#FF6B6B;font-weight:900;border-color:#FF6B6B;box-shadow:0 4px 16px rgba(255,107,107,.25)}
+.tab-btn.active-on_hold{background:rgba(255,184,0,.2);color:var(--warning);font-weight:900;border-color:var(--warning);box-shadow:0 4px 16px rgba(255,184,0,.25)}
 .tab-btn.active-gacha{background:rgba(255,96,168,.2);color:var(--accent3);font-weight:900;border-color:var(--accent3);box-shadow:0 4px 16px var(--accent3-glow)}
 .tab-btn.active-mp{background:rgba(167,139,250,.2);color:#A78BFA;font-weight:900;border-color:#A78BFA;box-shadow:0 4px 16px rgba(167,139,250,.25)}
 .tab-btn.active-coop{background:rgba(124,255,178,.2);color:var(--accent2);font-weight:900;border-color:var(--accent2);box-shadow:0 4px 16px var(--accent2-glow)}
@@ -125,6 +127,8 @@ html[data-theme="arctic"] .tab-btn.active-mp{color:#7C3AED;border-color:#7C3AED;
 .status-completed{background:rgba(8,22,16,.78);color:#7CFFB2;border:1px solid rgba(124,255,178,.85)}
 .status-in_progress{background:rgba(7,18,30,.78);color:#6BE7FF;border:1px solid rgba(107,231,255,.85)}
 .status-planned{background:rgba(28,18,4,.78);color:#FFC94A;border:1px solid rgba(255,184,0,.85)}
+.status-dropped{background:rgba(30,10,10,.78);color:#FF6B6B;border:1px solid rgba(255,107,107,.85)}
+.status-on_hold{background:rgba(30,22,8,.78);color:#FFB800;border:1px solid rgba(255,184,0,.85)}
 .status-none{background:rgba(20,25,35,.78);color:#B8C5D6;border:1px solid rgba(184,197,214,.5)}
 
 .controls-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;background:rgba(17,26,45,.6);border:1px solid var(--border);padding:12px 18px;border-radius:18px}
@@ -373,6 +377,8 @@ html[data-theme="arctic"] .tab-btn.active-all{background:linear-gradient(135deg,
 html[data-theme="arctic"] .tab-btn.active-in_progress{background:rgba(37,99,235,.12);color:var(--accent);border-color:var(--accent)}
 html[data-theme="arctic"] .tab-btn.active-completed{background:rgba(22,163,74,.14);color:#0F6B30;border-color:var(--accent2)}
 html[data-theme="arctic"] .tab-btn.active-planned{background:rgba(180,83,9,.14);color:var(--warning);border-color:var(--warning)}
+html[data-theme="arctic"] .tab-btn.active-dropped{background:rgba(220,38,38,.12);color:#DC2626;border-color:#DC2626}
+html[data-theme="arctic"] .tab-btn.active-on_hold{background:rgba(217,119,6,.12);color:#D97706;border-color:#D97706}
 html[data-theme="arctic"] .tab-btn.active-gacha{background:rgba(190,24,93,.12);color:var(--accent3);border-color:var(--accent3)}
 html[data-theme="arctic"] .tab-btn.active-coop{background:rgba(22,163,74,.14);color:#0F6B30;border-color:var(--accent2)}
 
@@ -400,6 +406,8 @@ html[data-theme="arctic"] .social-tw{background:linear-gradient(135deg,rgba(145,
 html[data-theme="arctic"] .status-completed{background:rgba(22,163,74,.14);color:#0F6B30;border-color:rgba(22,163,74,.6)}
 html[data-theme="arctic"] .status-in_progress{background:rgba(37,99,235,.14);color:#1D4ED8;border-color:rgba(37,99,235,.6)}
 html[data-theme="arctic"] .status-planned{background:rgba(146,64,14,.14);color:var(--warning);border-color:rgba(146,64,14,.6)}
+html[data-theme="arctic"] .status-dropped{background:rgba(220,38,38,.14);color:#DC2626;border-color:rgba(220,38,38,.6)}
+html[data-theme="arctic"] .status-on_hold{background:rgba(217,119,6,.14);color:#D97706;border-color:rgba(217,119,6,.6)}
 html[data-theme="arctic"] .status-none{background:var(--surface-soft2);color:var(--muted);border-color:var(--border2)}
 html[data-theme="arctic"] .status-tag{text-shadow:none;box-shadow:0 2px 8px rgba(16,27,44,.12),0 0 0 1px rgba(16,27,44,.06)}
 

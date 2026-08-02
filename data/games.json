@@ -4793,6 +4793,22 @@
     "youtubePlaylistId": "PLDIYtCx-VAezJY91qeRcTtpAMTftFb43I"
   },
   {
+    "id": "hades-ii-2024",
+    "title": "Hades II",
+    "altTitle": "Hades 2",
+    "genre": "Экшены, Инди, Ролевые игры",
+    "platform": "Steam/Epic",
+    "year": 2024,
+    "rating": 92,
+    "image": "covers/Hades II.jpg",
+    "desc": "Продолжение успешного рогалика от Supergiant Games про Мелиною, принцессу Подземного царства.",
+    "createdAt": "2026-08-03T00:00:00.000Z",
+    "status": null,
+    "isGacha": false,
+    "isMultiplayer": false,
+    "isCoop": false
+  },
+  {
     "id": "1784075253396-p3yn2l",
     "title": "Half-Life",
     "genre": "Экшены",
@@ -5304,6 +5320,22 @@
     "isMultiplayer": false,
     "isCoop": false,
     "youtubePlaylistId": "PLDIYtCx-VAexADKWZ2867vcA2KvZ59EUU"
+  },
+  {
+    "id": "silksong-2025",
+    "title": "Hollow Knight: Silksong",
+    "altTitle": "Silksong",
+    "genre": "Экшены, Инди, Платформеры",
+    "platform": "Steam/Epic",
+    "year": 2025,
+    "rating": 90,
+    "image": "covers/Hollow Knight Silksong.jpg",
+    "desc": "Продолжение культовой метроидвании Hollow Knight про путешествие Хорнет по новому королевству.",
+    "createdAt": "2026-08-03T00:00:00.000Z",
+    "status": null,
+    "isGacha": false,
+    "isMultiplayer": false,
+    "isCoop": false
   },
   {
     "id": "1784075253396-23exmw",
@@ -7437,7 +7469,7 @@
   {
     "id": "1784075253398-zzj2b6",
     "title": "Neverness to Everness",
-    "genre": "Экшены, Приключенческие игры, Ролевые игры",
+    "genre": "Экшены, Приключения, Гача",
     "platform": "HoYoPlay",
     "year": 2026,
     "rating": 80,
@@ -7446,7 +7478,7 @@
     "createdAt": "2026-07-15T00:27:33.398Z",
     "altTitle": "",
     "status": null,
-    "isGacha": false,
+    "isGacha": true,
     "isMultiplayer": false,
     "isCoop": false
   },

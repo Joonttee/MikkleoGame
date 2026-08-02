@@ -101,7 +101,8 @@ export function renderGrid({ gamesToShow, filteredFull, visibleCount, viewMode, 
 
   const frag = document.createDocumentFragment();
 
-  for (const g of gamesToShow) {
+  for (let i = 0; i < gamesToShow.length; i++) {
+    const g = gamesToShow[i];
     const el = document.createElement('div');
     el.className = 'card';
     const hiddenGh = adminMode && getEffectiveFlag(g, 'isHidden');
@@ -114,10 +115,13 @@ export function renderGrid({ gamesToShow, filteredFull, visibleCount, viewMode, 
     const stInfo = STATUS_MAP[effStatus] || STATUS_MAP['none'];
     const initials = esc((g.title || 'Game').slice(0, 2).toUpperCase());
 
+    const isAboveFold = i < 12;
+    const loadingAttr = isAboveFold ? 'loading="eager" fetchpriority="high"' : 'loading="lazy" decoding="async"';
+
     // В сетке — только один слой, фикс размер, без размытого фона (оптимизация + не прыгает размер)
     // В списке — тот же img, но в маленьком контейнере (cover)
     const imgBlock = g.image
-      ? `<img class="cover-main" src="${esc(g.image)}" loading="lazy" decoding="async" alt="${esc(g.title)}">`
+      ? `<img class="cover-main" src="${esc(g.image)}" ${loadingAttr} width="300" height="400" alt="${esc(g.title)}">`
       : `<div class="cover-initials">${initials}</div>`;
 
     const mainGenre = getPrimaryGenreLabel(g.genre) || 'Игра';

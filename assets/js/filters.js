@@ -12,6 +12,8 @@ export function filterGames(games, { tab, genreValue, eraValue, searchQuery }) {
   if (tab === 'completed') out = out.filter(g => getEffectiveStatus(g) === 'completed');
   else if (tab === 'in_progress') out = out.filter(g => getEffectiveStatus(g) === 'in_progress');
   else if (tab === 'planned') out = out.filter(g => getEffectiveStatus(g) === 'planned');
+  else if (tab === 'dropped') out = out.filter(g => getEffectiveStatus(g) === 'dropped');
+  else if (tab === 'on_hold') out = out.filter(g => getEffectiveStatus(g) === 'on_hold');
   else if (tab === 'gacha') out = out.filter(g => getEffectiveFlag(g, 'isGacha'));
   else if (tab === 'mp') out = out.filter(g => getEffectiveFlag(g, 'isMultiplayer'));
   else if (tab === 'coop') out = out.filter(g => getEffectiveFlag(g, 'isCoop'));
