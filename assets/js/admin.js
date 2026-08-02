@@ -69,6 +69,8 @@ function renderList(games) {
             <option value="in_progress" ${eff === 'in_progress' && statusIsOverridden ? 'selected' : ''}>⏳ В процессе</option>
             <option value="completed" ${eff === 'completed' && statusIsOverridden ? 'selected' : ''}>✅ Пройдено</option>
             <option value="planned" ${eff === 'planned' && statusIsOverridden ? 'selected' : ''}>📌 В планах</option>
+            <option value="dropped" ${eff === 'dropped' && statusIsOverridden ? 'selected' : ''}>❌ Брошено</option>
+            <option value="on_hold" ${eff === 'on_hold' && statusIsOverridden ? 'selected' : ''}>⏸️ Приостановлено</option>
             <option value="none" ${eff === 'none' && statusIsOverridden ? 'selected' : ''}>🆕 Не начато</option>
           </select>
         </div>

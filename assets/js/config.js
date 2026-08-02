@@ -7,6 +7,8 @@ export const STATUS_MAP = {
   completed: { label: 'Пройдено', emoji: '✅', class: 'status-completed' },
   in_progress: { label: 'В процессе', emoji: '⏳', class: 'status-in_progress' },
   planned: { label: 'В планах', emoji: '📌', class: 'status-planned' },
+  dropped: { label: 'Брошено', emoji: '❌', class: 'status-dropped' },
+  on_hold: { label: 'Приостановлено', emoji: '⏸️', class: 'status-on_hold' },
   none: { label: 'Не начато', emoji: '🆕', class: 'status-none' }
 };
 
@@ -73,8 +75,8 @@ export const TWITCH = {
 };
 
 export const UI = {
-  DEFAULT_VISIBLE: 72,
-  LOAD_MORE_STEP: 72,
+  DEFAULT_VISIBLE: 36,
+  LOAD_MORE_STEP: 36,
   SEARCH_DEBOUNCE: 120,
   TOAST_DURATION: 2600
 };
