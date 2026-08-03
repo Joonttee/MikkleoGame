@@ -68,10 +68,57 @@ export function updateStats(games, filtered) {
 }
 
 /**
- * Создаёт DOM-элемент карточки игры.
- * @param {number} globalIndex - индекс в общем списке (первые 12 — eager/priority)
+ * Сколько первых карточек грузить с приоритетом (eager + fetchpriority=high):
+ * колонки × 2 ряда по CSS-брейкпоинтам сетки. Раньше всегда было 12 —
+ * на мобильном (2 колонки) это ~1 МБ приоритетных запросов на первом экране.
  */
-function createCard(g, globalIndex, { viewMode, adminMode, onCardClick }) {
+function getEagerCount() {
+  const w = (typeof window !== 'undefined' && window.innerWidth) || 1440;
+  if (w <= 340) return 2;
+  if (w <= 860) return 4;
+  if (w <= 1280) return 6;
+  return 8;
+}
+
+/**
+ * Бесконечная лента: наблюдаем за кнопкой «Показать ещё» и автоматически
+ * догружаем следующую порцию, когда до неё остаётся ~700px. Сама кнопка
+ * остаётся — фолбэк для старых браузеров и ручного управления.
+ */
+let _moreObserver = null;
+let _observedMoreEl = null;
+
+function stopAutoLoadMore() {
+  if (_observedMoreEl && _moreObserver) {
+    try { _moreObserver.unobserve(_observedMoreEl); } catch {}
+  }
+  _observedMoreEl = null;
+}
+
+function enableAutoLoadMore(moreEl) {
+  if (typeof IntersectionObserver === 'undefined' || !moreEl) return;
+  if (!_moreObserver) {
+    _moreObserver = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        try { _moreObserver.unobserve(e.target); } catch {}
+        if (_observedMoreEl === e.target) _observedMoreEl = null;
+        // Тот же путь, что и ручной клик по кнопке (append-рендер)
+        const btn = e.target.querySelector('button');
+        if (btn) btn.click();
+      }
+    }, { rootMargin: '700px 0px', threshold: 0 });
+  }
+  stopAutoLoadMore();
+  _observedMoreEl = moreEl;
+  _moreObserver.observe(moreEl);
+}
+
+/**
+ * Создаёт DOM-элемент карточки игры.
+ * @param {number} globalIndex - индекс в общем списке (первые eagerCount — eager/priority)
+ */
+function createCard(g, globalIndex, { viewMode, adminMode, onCardClick, eagerCount }) {
   const el = document.createElement('div');
   el.className = 'card';
   const hiddenGh = adminMode && getEffectiveFlag(g, 'isHidden');
@@ -84,7 +131,7 @@ function createCard(g, globalIndex, { viewMode, adminMode, onCardClick }) {
   const stInfo = STATUS_MAP[effStatus] || STATUS_MAP['none'];
   const initials = esc((g.title || 'Game').slice(0, 2).toUpperCase());
 
-  const isAboveFold = globalIndex < 12;
+  const isAboveFold = globalIndex < (eagerCount || 8);
   const loadingAttr = isAboveFold ? 'loading="eager" fetchpriority="high"' : 'loading="lazy" decoding="async"';
 
   // В сетке — только один слой, фикс размер, без размытого фона (оптимизация + не прыгает размер)
@@ -174,8 +221,10 @@ export function renderGrid({ gamesToShow, filteredFull, visibleCount, viewMode, 
 
   // Админ видит скрытые игры «призраком» (зрителям они вообще не рендерятся)
   const adminMode = isAdmin();
+  const eagerCount = getEagerCount();
 
   if (appendStart === 0) {
+    stopAutoLoadMore(); // старая кнопка удалится вместе с очисткой сетки
     grid.innerHTML = '';
 
     if (!gamesToShow.length) {
@@ -193,16 +242,19 @@ export function renderGrid({ gamesToShow, filteredFull, visibleCount, viewMode, 
     }
   } else {
     // append-режим: убираем прежнюю кнопку «Показать ещё» — добавим актуальную ниже
+    stopAutoLoadMore();
     grid.querySelector('.grid-more')?.remove();
   }
 
   const frag = document.createDocumentFragment();
   for (let i = 0; i < gamesToShow.length; i++) {
-    frag.appendChild(createCard(gamesToShow[i], appendStart + i, { viewMode, adminMode, onCardClick }));
+    frag.appendChild(createCard(gamesToShow[i], appendStart + i, { viewMode, adminMode, onCardClick, eagerCount }));
   }
   grid.appendChild(frag);
 
   if (filteredFull.length > visibleCount) {
-    grid.appendChild(createMoreButton(visibleCount, filteredFull.length, onShowMore));
+    const more = createMoreButton(visibleCount, filteredFull.length, onShowMore);
+    grid.appendChild(more);
+    enableAutoLoadMore(more); // автоподгрузка при приближении скролла
   }
 }
