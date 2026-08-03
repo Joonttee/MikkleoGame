@@ -383,8 +383,16 @@ async function init() {
       if (added) openDeepLinkedGame();
     })
     .catch(() => { /* сеть недоступна — каталог уже показан, работаем локально */ });
+}
 
-  // Register service worker if present? (future PWA)
+// Service worker — офлайн-кэш каталога (работает только по http(s), т.е. на
+// GitHub Pages; на file:// регистрация тихо пропускается). Стратегии — см. sw.js.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('[sw] регистрация не удалась:', err);
+    });
+  });
 }
 
 // Kick off

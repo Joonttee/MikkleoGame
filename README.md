@@ -69,6 +69,9 @@
 - ✅ **Убран CORS fallback** на `twitch.tv`, оставлены только `api.ivr.fi` + `decapi.me`
 - ✅ **CSS:** `contain: content; will-change: transform` на карточках, объединены медиа-запросы, сокращён с 37КБ до 31КБ
 - ✅ **ES Modules:** `type="module"` → браузер кэширует отдельно CSS/JS/JSON
+- ✅ **PWA-офлайн:** `sw.js` (Service Worker) — precache оболочки + ленивый кэш обложек;
+  после первого визита каталог работает без интернета (SWR для статики, cache-first для covers,
+  network-first для страниц). При изменении файлов оболочки поднимите `SW_VERSION` в `sw.js`
 - ✅ **Async data loading:** `fetch('./data/games.json')` + fallback `data.js`
 - ✅ **Чистые функции:** `filterGames`, `sortGames` легко тестировать
 - ✅ **Python:** валидация, дедупликация ID, проверка year range, отчёт о missing covers
