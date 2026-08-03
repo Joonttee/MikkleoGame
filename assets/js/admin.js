@@ -54,7 +54,7 @@ function renderList(games) {
     const statusIsOverridden = isOverridden && overrides[g.id].status !== undefined;
     return `
       <div class="admin-row ${isOverridden ? 'has-override' : ''} ${hiddenOn ? 'admin-row-hidden' : ''}" data-id="${esc(g.id)}" data-title="${esc((g.title || '').toLowerCase())}" data-genre="${esc((g.genre || '').toLowerCase())}">
-        <img class="admin-cover" src="${esc(g.image || '')}" alt="" onerror="this.style.visibility='hidden'">
+        <img class="admin-cover" src="${esc(g.image || '')}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
         <div>
           <div class="admin-title">${esc(g.title || 'Без названия')}</div>
           <div style="font-size:11px; color:var(--muted); margin-top:2px;">${esc(g.genre || '')} · ${g.year || ''}${hiddenOn ? ' · 🙈 скрыта от зрителей' : ''}</div>

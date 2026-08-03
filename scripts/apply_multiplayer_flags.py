@@ -100,7 +100,7 @@ def main() -> int:
         return 0
 
     if changed:
-        DATA_JSON.write_text(json.dumps(games, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        DATA_JSON.write_text(json.dumps(games, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"[✓] Записан {DATA_JSON}")
         # пересобрать ESM-фолбэк data.js
         try:

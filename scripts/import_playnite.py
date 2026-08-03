@@ -406,7 +406,7 @@ def main():
     merged.sort(key=lambda x: x["title"].lower())
 
     # Write
-    DATA_JSON.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    DATA_JSON.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
     print(f"[✓] Wrote {DATA_JSON} ({len(merged)} total)")
 
     # Regenerate data.js

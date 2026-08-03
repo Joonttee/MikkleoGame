@@ -3,9 +3,9 @@
  * Optimized, modular, maintainable.
  */
 import { STORAGE_KEYS, UI } from './config.js';
-import { esc, debounce } from './utils.js';
-import { loadOverrides, clearOverridesCache, loadRemoteOverrides, getRemoteGamesRaw, isAdmin, getEffectiveFlag } from './storage.js';
-import { initTheme, setTheme } from './theme.js';
+import { debounce } from './utils.js';
+import { clearOverridesCache, loadRemoteOverrides, getRemoteGamesRaw, isAdmin, getEffectiveFlag } from './storage.js';
+import { initTheme } from './theme.js';
 import { initTwitchStatus } from './twitch.js';
 import { filterGames, sortGames } from './filters.js';
 import { GENRE_GROUPS } from './config.js';
@@ -256,6 +256,10 @@ let modalApi = { openModal: () => {}, closeModal: () => {} };
 async function init() {
   cacheDom();
 
+  // Тема — до сетевых запросов: иначе на время загрузки каталога видна
+  // дефолтная тема («вспышка» cyan у тех, кто выбрал другую)
+  initTheme();
+
   // 1) Первый рендер — только на локальном каталоге (data/games.json, кэшируется
   //    браузером). НЕ ждём удалённые оверрайды/игры: медленный внешний сервис
   //    (Pantry) раньше блокировал появление списка на секунды.
@@ -271,8 +275,7 @@ async function init() {
   filtered = [...GAMES];
   visibleGames = [...GAMES];
 
-  // Theme
-  initTheme();
+  // Тема уже применена выше, до загрузки данных
 
   // View mode from storage
   try {

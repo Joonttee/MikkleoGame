@@ -6,6 +6,11 @@
 <title>Mikkleo Games — Коллекция игр MikkleoVT</title>
 <meta name="description" content="Каталог стримов, прохождений и игровых проектов MikkleoVT — поиск, фильтры, статусы, топ жанров.">
 <meta name="theme-color" content="#070D1A">
+<script>
+// Применяем сохранённую тему до первой отрисовки — убирает «вспышку» дефолтной темы.
+// Кнопки переключения синхронизируются позже в theme.js (setTheme).
+try{var t=localStorage.getItem('mikkleo_theme');if(['cyan','pink','oled','amber','emerald','lavender','arctic'].indexOf(t)>=0)document.documentElement.setAttribute('data-theme',t);}catch(e){}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
