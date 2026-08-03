@@ -48,7 +48,7 @@
 │       ├── hero.jpg
 │       ├── mikkleo-avatar.jpg
 │       └── favicons
-├── covers/                 # 827 обложек (246MB)
+├── covers/                 # 829 обложек WebP (~60MB, q75)
 ├── scripts/
 │   ├── build_index.py      # валидация + генерация data.js
 │   └── sync_covers.py      # матчинг обложек → JSON
@@ -158,7 +158,7 @@ python scripts/sync_covers.py
 }
 ```
 
-2. Закиньте обложку в `covers/My New Game.jpg`
+2. Закиньте обложку в `covers/My New Game.webp` (поддерживаются и `.jpg`/`.jpeg`/`.png` — предпочтителен WebP как в разы легче)
 
 3. Запустите:
 ```bash

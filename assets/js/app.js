@@ -173,7 +173,10 @@ function applyFilters() {
   render();
 }
 
-function render() {
+// Сколько карточек уже отрисовано в сетке — для append-режима «Показать ещё»
+let lastShownCount = 0;
+
+function render(opts = {}) {
   if (!GAMES.length) return;
 
   // Статистика и топ жанров — тоже по видимым играм (скрытые не считаются у зрителей)
@@ -181,7 +184,11 @@ function render() {
   updateStats(base, filtered);
   renderGenreBreakdown(base);
 
-  const toShow = filtered.slice(0, visibleCount);
+  // «Показать ещё» — append-режим: дорисовываем ТОЛЬКО новые карточки,
+  // не трогая уже отрисованные DOM-узлы (полная перестройка сетки лишь при
+  // смене фильтров/вида/данных — это в разы меньше работы на большом каталоге)
+  const appendStart = opts.append ? lastShownCount : 0;
+  const toShow = filtered.slice(appendStart, visibleCount);
 
   renderGrid({
     gamesToShow: toShow,
@@ -191,10 +198,12 @@ function render() {
     onCardClick: (g) => modalApi.openModal(g),
     onShowMore: () => {
       visibleCount += UI.LOAD_MORE_STEP;
-      render();
+      render({ append: true });
     },
-    resetFilters: resetAllFilters
+    resetFilters: resetAllFilters,
+    appendStart
   });
+  lastShownCount = Math.min(visibleCount, filtered.length);
 }
 
 // Мерджим удалённые игры из Playnite (если стример без доступа залил library.json в pantry/gist).
