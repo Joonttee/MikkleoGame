@@ -3,9 +3,9 @@
  * Optimized, modular, maintainable.
  */
 import { STORAGE_KEYS, UI } from './config.js';
-import { esc, debounce } from './utils.js';
-import { loadOverrides, clearOverridesCache, loadRemoteOverrides, getRemoteGamesRaw, isAdmin, getEffectiveFlag } from './storage.js';
-import { initTheme, setTheme } from './theme.js';
+import { debounce } from './utils.js';
+import { clearOverridesCache, loadRemoteOverrides, getRemoteGamesRaw, isAdmin, getEffectiveFlag } from './storage.js';
+import { initTheme } from './theme.js';
 import { initTwitchStatus } from './twitch.js';
 import { filterGames, sortGames } from './filters.js';
 import { GENRE_GROUPS } from './config.js';
@@ -22,8 +22,10 @@ let GAMES = [];
 async function loadGames() {
   // Try dynamic import of data.js as fallback
   try {
-    // Primary: fetch JSON (faster for browser caching, smaller initial module)
-    const res = await fetch('./data/games.json', { cache: 'no-store' });
+    // Primary: fetch JSON. БЕЗ cache:'no-store' — GitHub Pages отдаёт ETag/Last-Modified,
+    // поэтому браузер переиспользует HTTP-кэш (мгновенно из кэша или быстрый 304),
+    // вместо скачивания ~350 КБ при каждом визите.
+    const res = await fetch('./data/games.json');
     if (res.ok) {
       const json = await res.json();
       if (Array.isArray(json) && json.length) {
@@ -171,7 +173,10 @@ function applyFilters() {
   render();
 }
 
-function render() {
+// Сколько карточек уже отрисовано в сетке — для append-режима «Показать ещё»
+let lastShownCount = 0;
+
+function render(opts = {}) {
   if (!GAMES.length) return;
 
   // Статистика и топ жанров — тоже по видимым играм (скрытые не считаются у зрителей)
@@ -179,7 +184,11 @@ function render() {
   updateStats(base, filtered);
   renderGenreBreakdown(base);
 
-  const toShow = filtered.slice(0, visibleCount);
+  // «Показать ещё» — append-режим: дорисовываем ТОЛЬКО новые карточки,
+  // не трогая уже отрисованные DOM-узлы (полная перестройка сетки лишь при
+  // смене фильтров/вида/данных — это в разы меньше работы на большом каталоге)
+  const appendStart = opts.append ? lastShownCount : 0;
+  const toShow = filtered.slice(appendStart, visibleCount);
 
   renderGrid({
     gamesToShow: toShow,
@@ -189,26 +198,18 @@ function render() {
     onCardClick: (g) => modalApi.openModal(g),
     onShowMore: () => {
       visibleCount += UI.LOAD_MORE_STEP;
-      render();
+      render({ append: true });
     },
-    resetFilters: resetAllFilters
+    resetFilters: resetAllFilters,
+    appendStart
   });
+  lastShownCount = Math.min(visibleCount, filtered.length);
 }
 
-// Modal init placeholder
-let modalApi = { openModal: () => {}, closeModal: () => {} };
-
-// Init app after data loaded
-async function init() {
-  cacheDom();
-  // Параллельно грузим игры и удалённые оверрайды/игры (для стримера без доступа к репе)
-  const [games] = await Promise.all([
-    loadGames(),
-    loadRemoteOverrides()
-  ]);
-  GAMES = games;
-
-  // Мерджим удалённые игры из Playnite (если стример без доступа залил library.json в pantry/gist)
+// Мерджим удалённые игры из Playnite (если стример без доступа залил library.json в pantry/gist).
+// Возвращает количество добавленных игр. Добавляем В ТОТ ЖЕ массив (push), чтобы
+// существующие ссылки на GAMES (админ-панель и пр.) видели новые игры.
+function mergeRemoteGames() {
   try {
     const remoteRaw = getRemoteGamesRaw();
     if (remoteRaw) {
@@ -232,13 +233,46 @@ async function init() {
         }
         if (converted.length) {
           console.log(`[remote games] +${converted.length} new games from remote`);
-          GAMES = [...GAMES, ...converted];
+          GAMES.push(...converted);
+          return converted.length;
         }
       }
     }
   } catch (e) {
     console.warn('remote games merge failed', e);
   }
+  return 0;
+}
+
+// Deep-link на игру (#game-<id>). Вызывается после первого рендера и повторно
+// после фонового мерджа удалённых игр — цель ссылки могла прийти из pantry/gist.
+let deepLinkOpened = false;
+function openDeepLinkedGame() {
+  if (deepLinkOpened) return;
+  const m = (window.location.hash || '').match(/^#game-(.+)$/);
+  if (!m) return;
+  const target = GAMES.find(g => g.id === m[1]);
+  if (target) {
+    deepLinkOpened = true;
+    modalApi.openModal(target);
+  }
+}
+
+// Modal init placeholder
+let modalApi = { openModal: () => {}, closeModal: () => {} };
+
+// Init app after data loaded
+async function init() {
+  cacheDom();
+
+  // Тема — до сетевых запросов: иначе на время загрузки каталога видна
+  // дефолтная тема («вспышка» cyan у тех, кто выбрал другую)
+  initTheme();
+
+  // 1) Первый рендер — только на локальном каталоге (data/games.json, кэшируется
+  //    браузером). НЕ ждём удалённые оверрайды/игры: медленный внешний сервис
+  //    (Pantry) раньше блокировал появление списка на секунды.
+  GAMES = await loadGames();
 
   if (!GAMES.length) {
     if (els.grid) {
@@ -250,8 +284,7 @@ async function init() {
   filtered = [...GAMES];
   visibleGames = [...GAMES];
 
-  // Theme
-  initTheme();
+  // Тема уже применена выше, до загрузки данных
 
   // View mode from storage
   try {
@@ -334,18 +367,32 @@ async function init() {
     }
   });
 
-  // Initial render
+  // Initial render — сразу, как только пришёл локальный каталог
   applyFilters();
 
-  // Deep-link to game modal
-  const hash = window.location.hash;
-  const m = hash.match(/^#game-(.+)$/);
-  if (m) {
-    const target = GAMES.find(g => g.id === m[1]);
-    if (target) modalApi.openModal(target);
-  }
+  // Deep-link to game modal (локальный каталог)
+  openDeepLinkedGame();
 
-  // Register service worker if present? (future PWA)
+  // 2) Удалённые статусы/флаги и игры стримера — в фоне, независимо от первого рендера.
+  //    Интерфейс уже работает; по готовности удалённые данные вступают в силу
+  //    через повторный applyFilters (статусы/скрытые/новые игры).
+  loadRemoteOverrides()
+    .then(() => {
+      const added = mergeRemoteGames();
+      applyFilters();
+      if (added) openDeepLinkedGame();
+    })
+    .catch(() => { /* сеть недоступна — каталог уже показан, работаем локально */ });
+}
+
+// Service worker — офлайн-кэш каталога (работает только по http(s), т.е. на
+// GitHub Pages; на file:// регистрация тихо пропускается). Стратегии — см. sw.js.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('[sw] регистрация не удалась:', err);
+    });
+  });
 }
 
 // Kick off

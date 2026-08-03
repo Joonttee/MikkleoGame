@@ -151,7 +151,7 @@ def main():
             unmatched_games.append(title)
 
     # Write back
-    DATA_JSON.write_text(json.dumps(games, ensure_ascii=False, indent=2), encoding="utf-8")
+    DATA_JSON.write_text(json.dumps(games, ensure_ascii=False), encoding="utf-8")
     print(f"\n[✓] Updated {DATA_JSON}: {matched} new matches")
 
     # Regenerate data.js via build_index

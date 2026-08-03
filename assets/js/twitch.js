@@ -61,6 +61,22 @@ export function applyStreamState(state, elements) {
   }
 }
 
+/** Один эндпоинт → 'live' | 'offline' | 'unknown' (при любой ошибке — unknown). */
+async function probeEndpoint(url) {
+  try {
+    const data = await fetchJsonOrText(url);
+    if (typeof data === 'string') {
+      const t = data.trim().toLowerCase();
+      if (t === 'true' || t === '1') return 'live';
+      if (t === 'false' || t === '0') return 'offline';
+      return parseDecapi(data);
+    }
+    return parseIvr(data);
+  } catch {
+    return 'unknown';
+  }
+}
+
 export async function checkTwitchStatus(elements) {
   // Fast cache paint
   try {
@@ -70,23 +86,13 @@ export async function checkTwitchStatus(elements) {
     }
   } catch {}
 
+  // Опрашиваем эндпоинты ПАРАЛЛЕЛЬНО (каждый с таймаутом ~6.5с в fetchJsonOrText)
+  // и берём первый осмысленный ответ по приоритету списка — раньше запросы шли
+  // последовательно, и недоступный сервис мог задерживать статус до ~20 секунд.
+  const results = await Promise.all(TWITCH.ENDPOINTS.map(probeEndpoint));
   let state = 'unknown';
-
-  for (const url of TWITCH.ENDPOINTS) {
-    try {
-      const data = await fetchJsonOrText(url);
-      if (typeof data === 'string') {
-        const t = data.trim().toLowerCase();
-        if (t === 'true' || t === '1') { state = 'live'; break; }
-        if (t === 'false' || t === '0') { state = 'offline'; break; }
-        state = parseDecapi(data);
-      } else {
-        state = parseIvr(data);
-      }
-      if (state !== 'unknown') break;
-    } catch {
-      // try next
-    }
+  for (const s of results) {
+    if (s !== 'unknown') { state = s; break; }
   }
 
   applyStreamState(state, elements);

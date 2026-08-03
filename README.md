@@ -48,7 +48,7 @@
 │       ├── hero.jpg
 │       ├── mikkleo-avatar.jpg
 │       └── favicons
-├── covers/                 # 827 обложек (246MB)
+├── covers/                 # 829 обложек WebP (~60MB, q75)
 ├── scripts/
 │   ├── build_index.py      # валидация + генерация data.js
 │   └── sync_covers.py      # матчинг обложек → JSON
@@ -69,6 +69,9 @@
 - ✅ **Убран CORS fallback** на `twitch.tv`, оставлены только `api.ivr.fi` + `decapi.me`
 - ✅ **CSS:** `contain: content; will-change: transform` на карточках, объединены медиа-запросы, сокращён с 37КБ до 31КБ
 - ✅ **ES Modules:** `type="module"` → браузер кэширует отдельно CSS/JS/JSON
+- ✅ **PWA-офлайн:** `sw.js` (Service Worker) — precache оболочки + ленивый кэш обложек;
+  после первого визита каталог работает без интернета (SWR для статики, cache-first для covers,
+  network-first для страниц). При изменении файлов оболочки поднимите `SW_VERSION` в `sw.js`
 - ✅ **Async data loading:** `fetch('./data/games.json')` + fallback `data.js`
 - ✅ **Чистые функции:** `filterGames`, `sortGames` легко тестировать
 - ✅ **Python:** валидация, дедупликация ID, проверка year range, отчёт о missing covers
@@ -158,7 +161,7 @@ python scripts/sync_covers.py
 }
 ```
 
-2. Закиньте обложку в `covers/My New Game.jpg`
+2. Закиньте обложку в `covers/My New Game.webp` (поддерживаются и `.jpg`/`.jpeg`/`.png` — предпочтителен WebP как в разы легче)
 
 3. Запустите:
 ```bash

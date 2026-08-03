@@ -208,6 +208,17 @@ html[data-theme="arctic"] .profile-stream-status.live{background:rgba(5,150,105,
 .empty-icon{font-size:48px;opacity:.8}
 .empty h3{font-family:'Nunito',sans-serif;font-size:22px;font-weight:800}
 
+/* Скелетон-карточки на время загрузки каталога (вставлены в index.html, убираются первым рендером) */
+.skel-card{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden}
+.skel-cover{aspect-ratio:3/4;background:linear-gradient(100deg,var(--card2) 30%,rgba(255,255,255,.07) 50%,var(--card2) 70%);background-size:200% 100%;animation:skel-shimmer 1.3s linear infinite}
+.skel-body{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.skel-line{height:12px;border-radius:6px;background:var(--card2);animation:skel-pulse 1.3s ease-in-out infinite}
+.skel-line.w80{width:80%}
+.skel-line.w50{width:50%}
+@keyframes skel-shimmer{0%{background-position:180% 0}100%{background-position:-20% 0}}
+@keyframes skel-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.skel-cover,.skel-line{animation:none}}
+
 /* Modal - без чёрных рамок, размер под обложку, без прокрутки */
 .modal-back{position:fixed;inset:0;background:rgba(4,8,16,.8);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:none;place-items:center;z-index:100;padding:20px;opacity:0;transition:opacity .25s ease}
 .modal-back.open{display:grid;opacity:1}

@@ -114,7 +114,9 @@ export function closeModal() {
   document.body.style.overflow = '';
   if (window.location.hash.startsWith('#game-')) {
     try {
-      history.replaceState(null, null, ' ');
+      // убираем #game-<id>, сохраняя нормальный URL
+      // (' ' раньше давал «кривой» адрес вида /%20 — при копировании вёл на 404)
+      history.replaceState(null, null, window.location.pathname + window.location.search);
     } catch {}
   }
 }

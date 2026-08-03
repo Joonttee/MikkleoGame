@@ -2,7 +2,7 @@
  * LocalStorage handling with in-memory cache + remote overrides for streamers without repo access
  */
 import { STORAGE_KEYS } from './config.js';
-import { hashPin } from './utils.js';
+import { hashPin, fetchJsonOrText } from './utils.js';
 
 let _overridesCache = null;
 let _overridesRaw = null;
@@ -77,7 +77,8 @@ export async function loadRemoteOverrides() {
 
   if (!overridesUrl || !gamesUrl) {
     try {
-      const cfgRes = await fetch('./data/remote.json', { cache: 'no-store' });
+      // Локальный конфиг — обычный HTTP-кэш (меняется только с деплоем сайта)
+      const cfgRes = await fetch('./data/remote.json');
       if (cfgRes.ok) {
         const cfg = await cfgRes.json();
         if (!overridesUrl) overridesUrl = cfg.overridesUrl || cfg.url || cfg.remoteUrl || null;
@@ -96,42 +97,37 @@ export async function loadRemoteOverrides() {
   // дефолта './data/overrides.json' — он нужен админке как фолбэк для заливки.
   _remoteOverridesUrl = overridesUrl === './data/overrides.json' ? null : overridesUrl;
 
-  if (overridesUrl) {
-    try {
-      const res = await fetch(overridesUrl, { cache: 'no-store' });
-      if (res.ok) {
-        const json = await res.json();
-        if (!json || typeof json !== 'object') {
-          _remoteOverrides = {};
-        } else if (json.overrides && typeof json.overrides === 'object') {
-          _remoteOverrides = json.overrides;
-        } else {
-          _remoteOverrides = json;
-        }
-      } else {
-        _remoteOverrides = {};
-      }
-    } catch (e) {
-      _remoteOverrides = {};
-    }
+  // Статусы и удалённый список игр грузим ПАРАЛЛЕЛЬНО и каждый с таймаутом
+  // (~6.5 с в fetchJsonOrText), чтобы медленный внешний сервис (Pantry)
+  // не подвешивал загрузку и не блокировал рендер каталога.
+  const [overridesJson, gamesJson] = await Promise.all([
+    fetchRemoteJsonSafe(overridesUrl),
+    gamesUrl ? fetchRemoteJsonSafe(gamesUrl) : Promise.resolve(null)
+  ]);
+
+  if (!overridesJson || typeof overridesJson !== 'object') {
+    _remoteOverrides = {};
+  } else if (overridesJson.overrides && typeof overridesJson.overrides === 'object') {
+    _remoteOverrides = overridesJson.overrides;
+  } else {
+    _remoteOverrides = overridesJson;
   }
 
-  // Load remote games if configured
-  if (gamesUrl) {
-    try {
-      const r = await fetch(gamesUrl, { cache: 'no-store' });
-      if (r.ok) {
-        const j = await r.json();
-        // j can be Playnite raw array or already Mikkleo format
-        _remoteGames = j;
-      }
-    } catch {
-      _remoteGames = null;
-    }
-  }
+  // j can be Playnite raw array or already Mikkleo format — разберёт app.js
+  _remoteGames = gamesJson;
 
   _remoteLoaded = true;
   return _remoteOverrides;
+}
+
+/** GET JSON с таймаутом; при любой ошибке (сеть, HTTP, парсинг) — null. */
+async function fetchRemoteJsonSafe(url) {
+  try {
+    const data = await fetchJsonOrText((url || '').trim());
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getRemoteOverrides() {

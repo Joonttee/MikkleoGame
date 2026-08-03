@@ -223,7 +223,7 @@ def main() -> int:
         return 0
 
     games.extend(added)
-    DATA_JSON.write_text(json.dumps(games, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    DATA_JSON.write_text(json.dumps(games, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"[✓] Записан {DATA_JSON} ({len(games)} игр всего)")
 
     # Пересобрать data.js, дотянуть обложки по совпадению имени файла (если
