@@ -17,7 +17,9 @@ import pathlib
 import sys
 from collections import Counter
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Корень репо: поддерживаем оба расположения скрипта — в корне репо и в scripts/
+_HERE = pathlib.Path(__file__).resolve().parent
+ROOT = _HERE if (_HERE / "data").is_dir() else _HERE.parent
 DATA_JSON = ROOT / "data" / "games.json"
 DATA_JS = ROOT / "assets" / "js" / "data.js"
 
@@ -130,8 +132,9 @@ def build():
     # sort by title for deterministic output (apps will re-sort at runtime anyway)
     normalized.sort(key=lambda x: x["title"].lower())
 
-    # write back
-    DATA_JSON.write_text(json.dumps(normalized, ensure_ascii=False, indent=2), encoding="utf-8")
+    # write back — компактный JSON (без отступов): файл ~на 15% легче,
+    # быстрее скачивается и парсится; редактируется скриптами/админкой, а не вручную
+    DATA_JSON.write_text(json.dumps(normalized, ensure_ascii=False), encoding="utf-8")
     print(f"[✓] Wrote {DATA_JSON} ({len(normalized)} games)")
 
     # generate ESM fallback
