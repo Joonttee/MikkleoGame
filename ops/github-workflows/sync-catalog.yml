@@ -1,9 +1,10 @@
 name: Sync catalog (games + YouTube playlists)
 
 # Автоматизация:
-# 1) Подтягивает новые игры, которые стример залил без доступа к репе
-#    (Pantry/jsonbin, см. data/remote.json -> gamesUrl, upload_playnite_remote.py / uploader.html)
-#    в data/games.json (git-история, обложки, флаги MP/Coop).
+# 1) Снимает снапшот статусов из Google Таблицы (data/remote.json -> sheetUrl,
+#    править её могут только люди с доступом «Редактор») в data/overrides.json
+#    (запасной источник для сайта + git-история) и добавляет в data/games.json
+#    игры, которых в каталоге ещё нет (строки таблицы с новыми названиями).
 # 2) Сопоставляет игры с плейлистами YouTube-канала @mikkleostream — БЕЗ
 #    ключей и аккаунтов, парсит публичную страницу /playlists (опционально
 #    можно завести секрет YOUTUBE_API_KEY, тогда используется официальный API,
@@ -14,7 +15,7 @@ name: Sync catalog (games + YouTube playlists)
 # Запускается раз в неделю по расписанию и вручную (Actions -> Run workflow).
 on:
   schedule:
-    - cron: "0 6 * * 1" # каждый понедельник в 06:00 UTC (~13:00 Novosibirsk)
+    - cron: "0 6 * * *" # ежедневно в 06:00 UTC (~13:00 Novosibirsk) — снапшот статусов из таблицы
   workflow_dispatch:
     inputs:
       dry_run:
@@ -43,9 +44,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Подтянуть новые игры из удалённого хранилища (Pantry/jsonbin)
+      - name: Снапшот статусов из Google Таблицы → data/overrides.json (+ новые игры)
         run: |
-          python scripts/sync_remote_games.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+          python scripts/sync_sheet.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
 
       - name: Проставить курируемые флаги MP/Coop
         run: |
@@ -71,10 +72,10 @@ jobs:
         run: |
           git config user.name "mikkleo-catalog-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/games.json data/youtube_playlists.json assets/js/data.js
+          git add data/games.json data/overrides.json data/youtube_playlists.json assets/js/data.js
           if git diff --cached --quiet; then
             echo "[i] Изменений нет — коммит не нужен"
           else
-            git commit -m "chore: auto-sync catalog (games + youtube playlists) [skip ci]"
+            git commit -m "chore: auto-sync catalog (sheet statuses + games + youtube playlists) [skip ci]"
             git push origin HEAD:${{ github.ref_name }}
           fi

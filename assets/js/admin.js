@@ -1,17 +1,21 @@
 /**
- * Admin panel — PIN-protected local overrides.
- * Refactored for performance: virtual-ish filtering, no full re-render on intype.
+ * Admin panel — PIN-protected local overrides + связь с Google Таблицей статусов.
+ *
+ * Локальные правки (localStorage) — это ЧЕРНОВИК/предпросмотр только в этом браузере.
+ * Чтобы статусы увидели все зрители, их нужно записать в Google Таблицу, доступ к
+ * которой владелец выдал конкретным людям (см. STREAMER_NO_REPO.md). Кнопка
+ * «📋 Скопировать для таблицы» отдаёт черновик в CSV — вставляется в таблицу одним Ctrl+V.
  */
-import { STORAGE_KEYS } from './config.js';
-import { esc } from './utils.js';
+import { STORAGE_KEYS, STATUS_MAP } from './config.js';
+import { esc, copyText } from './utils.js';
 import {
   loadOverrides, saveOverrides, isAdmin, setAdmin,
-  getEffectiveStatus, getEffectiveFlag, getBaseFlag,
+  getEffectiveStatus, getEffectiveFlag, getBaseFlag, getBaseStatus,
   getStoredPinHash, setStoredPinHash, removeStoredPin,
   validateAndHashPin, clearOverridesCache,
-  getRemoteOverridesUrl, getRemoteGamesUrl
+  getSheetUrl, getSheetEditUrl, getRemoteInfo, getRemoteOverrides
 } from './storage.js';
-import { uploadJsonToRemote, explainUploadFailure } from './remote.js';
+import { overridesToCsvRows } from './sheet.js';
 import { expandGenreQuery } from './genres.js';
 
 function renderPrompt() {
@@ -31,19 +35,74 @@ function renderPrompt() {
   `;
 }
 
+/**
+ * Локальные правки, которые ОТЛИЧАЮТСЯ от того, что сейчас в таблице/дефолте —
+ * именно их нужно перенести в таблицу, остальные уже «опубликованы».
+ */
+function pendingOverrides(games) {
+  const local = loadOverrides();
+  const byId = new Map(games.map(g => [g.id, g]));
+  const pending = {};
+  for (const [id, o] of Object.entries(local)) {
+    const g = byId.get(id);
+    if (!g) continue;
+    const diff = {};
+    if (Object.prototype.hasOwnProperty.call(o, 'status') && o.status !== getBaseStatus(g)) diff.status = o.status;
+    for (const flag of ['isHidden', 'isGacha', 'isMultiplayer', 'isCoop']) {
+      if (Object.prototype.hasOwnProperty.call(o, flag) && !!o[flag] !== getBaseFlag(g, flag)) diff[flag] = !!o[flag];
+    }
+    if (Object.keys(diff).length) pending[id] = diff;
+  }
+  return pending;
+}
+
+function renderSheetBlock(games) {
+  const info = getRemoteInfo();
+  const sheetUrl = getSheetUrl();
+  const editUrl = getSheetEditUrl();
+  const pending = pendingOverrides(games);
+  const pendingCount = Object.keys(pending).length;
+  const remoteCount = Object.keys(getRemoteOverrides()).length;
+
+  let stateLine;
+  if (!sheetUrl) {
+    stateLine = '⚠️ Таблица не подключена — статусы зрители видят только из <b>data/overrides.json</b>. Владелец: пропиши <code>sheetUrl</code> в <code>data/remote.json</code> (инструкция в STREAMER_NO_REPO.md).';
+  } else if (info.source === 'sheet' && info.sheetOk) {
+    const when = info.loadedAt ? new Date(info.loadedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+    stateLine = `✅ Таблица загружена ${when ? 'в ' + when : ''}: строк <b>${info.rows}</b>, статусов/флагов применено к <b>${info.statuses}</b> играм` +
+      (info.newGames ? `, новых игр из таблицы: <b>${info.newGames}</b>` : '') +
+      (info.unmatched.length ? `, не распознано id: <b>${info.unmatched.length}</b>` : '') + '.';
+  } else {
+    stateLine = `⚠️ ${esc(info.error || 'Таблица недоступна')} ${info.source === 'snapshot' ? '(показан снапшот <b>data/overrides.json</b>, записей: <b>' + remoteCount + '</b>)' : ''}`;
+  }
+
+  return `
+    <div class="admin-meta-info" style="margin-bottom:12px; display:flex; flex-direction:column; gap:10px;">
+      <div><b>Как это работает:</b> статусы для зрителей живут в <b>Google Таблице</b>. Править её могут только те, кому владелец выдал доступ «Редактор» (по e-mail). Здесь в админке ты готовишь черновик (виден только тебе), затем переносишь его в таблицу — через ~5 минут увидят все.</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        ${editUrl ? `<a class="btn-action" href="${esc(editUrl)}" target="_blank" rel="noopener" style="height:36px; background:rgba(124,255,178,.15); color:var(--accent2); border-color:rgba(124,255,178,.3);">📊 Открыть таблицу</a>` : ''}
+        <button class="btn-action" id="copySheetRowsBtn" style="height:36px;" ${pendingCount ? '' : 'disabled title="Нет правок, отличающихся от таблицы"'}>📋 Скопировать для таблицы${pendingCount ? ' (' + pendingCount + ')' : ''}</button>
+        <button class="btn-action" id="reloadSheetBtn" style="height:36px;">🔄 Обновить из таблицы</button>
+        <button class="btn-action" id="toggleSheetUrlBtn" style="height:36px; background:transparent; color:var(--muted);">⚙ URL</button>
+      </div>
+      <div id="sheetUrlRow" style="display:none; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span style="font-size:11px; min-width:70px;">Таблица:</span>
+        <input id="sheetUrlInput" type="text" value="${esc(sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" style="flex:1; min-width:180px; height:36px; padding:0 12px; border-radius:10px; background:var(--card); border:1px solid var(--border); color:var(--text); font-size:12px;">
+        <button class="btn-action" id="saveSheetUrlBtn" style="height:36px;">💾</button>
+        <span style="font-size:11px; color:var(--muted); flex-basis:100%;">Ручной URL хранится только в этом браузере (для теста своей копии таблицы). Пусто — берётся из <code>data/remote.json</code>.</span>
+      </div>
+      <div style="font-size:11px; color:var(--muted); line-height:1.45;">${stateLine}</div>
+      ${pendingCount ? `<div style="font-size:11px; color:var(--accent3); line-height:1.45;">✏️ Черновик: <b>${pendingCount}</b> ${pendingCount === 1 ? 'игра отличается' : 'игр отличаются'} от таблицы — строки с рамкой ниже. Нажми «📋 Скопировать для таблицы» и вставь в таблицу (Ctrl+V) — колонки: Название · Статус · Скрыть · Гача · MP · Coop · id.</div>` : ''}
+    </div>
+  `;
+}
+
 function renderList(games) {
   const overrides = loadOverrides();
   const totalOverrides = Object.keys(overrides).length;
-  // Показываем эффективные URL: ручные (localStorage) > из data/remote.json
-  let remoteUrl = '';
-  let remoteGamesUrl = '';
-  try {
-    remoteUrl = localStorage.getItem('mikkleo_remote_overrides_url') || '';
-    remoteGamesUrl = localStorage.getItem('mikkleo_remote_games_url') || '';
-  } catch {}
-  if (!remoteUrl) remoteUrl = getRemoteOverridesUrl() || '';
-  if (!remoteGamesUrl) remoteGamesUrl = getRemoteGamesUrl() || '';
   const hiddenCount = games.filter(g => getEffectiveFlag(g, 'isHidden')).length;
+  const remote = getRemoteOverrides();
+
   const html = games.map(g => {
     const eff = getEffectiveStatus(g);
     const gachaOn = getEffectiveFlag(g, 'isGacha');
@@ -52,20 +111,23 @@ function renderList(games) {
     const hiddenOn = getEffectiveFlag(g, 'isHidden');
     const isOverridden = !!overrides[g.id];
     const statusIsOverridden = isOverridden && overrides[g.id].status !== undefined;
+    const inSheet = !!remote[g.id];
+    const sheetStatus = inSheet && remote[g.id].status ? (STATUS_MAP[remote[g.id].status]?.emoji || '') : '';
+    const fromSheet = g._fromSheet ? ' · 📊 добавлена из таблицы' : '';
     return `
       <div class="admin-row ${isOverridden ? 'has-override' : ''} ${hiddenOn ? 'admin-row-hidden' : ''}" data-id="${esc(g.id)}" data-title="${esc((g.title || '').toLowerCase())}" data-genre="${esc((g.genre || '').toLowerCase())}">
         <img class="admin-cover" src="${esc(g.image || '')}" alt="" onerror="this.style.visibility='hidden'">
         <div>
           <div class="admin-title">${esc(g.title || 'Без названия')}</div>
-          <div style="font-size:11px; color:var(--muted); margin-top:2px;">${esc(g.genre || '')} · ${g.year || ''}${hiddenOn ? ' · 🙈 скрыта от зрителей' : ''}</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">${esc(g.genre || '')} · ${g.year || ''}${hiddenOn ? ' · 🙈 скрыта от зрителей' : ''}${inSheet ? ' · 📊 в таблице' + (sheetStatus ? ' ' + sheetStatus : '') : ''}${fromSheet}</div>
         </div>
         <div class="admin-controls">
-          <button class="admin-flag hide ${hiddenOn ? 'on' : ''}" data-flag="isHidden">🙈</button>
-          <button class="admin-flag ${gachaOn ? 'on' : ''}" data-flag="isGacha">💫</button>
-          <button class="admin-flag mp ${mpOn ? 'on' : ''}" data-flag="isMultiplayer">🕹️</button>
-          <button class="admin-flag coop ${coopOn ? 'on' : ''}" data-flag="isCoop">🤝</button>
+          <button class="admin-flag hide ${hiddenOn ? 'on' : ''}" data-flag="isHidden" title="Скрыть от зрителей">🙈</button>
+          <button class="admin-flag ${gachaOn ? 'on' : ''}" data-flag="isGacha" title="Гача">💫</button>
+          <button class="admin-flag mp ${mpOn ? 'on' : ''}" data-flag="isMultiplayer" title="Мультиплеер">🕹️</button>
+          <button class="admin-flag coop ${coopOn ? 'on' : ''}" data-flag="isCoop" title="Кооператив">🤝</button>
           <select class="admin-status">
-            <option value="__default__" ${!statusIsOverridden ? 'selected' : ''}>— дефолт —</option>
+            <option value="__default__" ${!statusIsOverridden ? 'selected' : ''}>— как в таблице —</option>
             <option value="in_progress" ${eff === 'in_progress' && statusIsOverridden ? 'selected' : ''}>⏳ В процессе</option>
             <option value="completed" ${eff === 'completed' && statusIsOverridden ? 'selected' : ''}>✅ Пройдено</option>
             <option value="planned" ${eff === 'planned' && statusIsOverridden ? 'selected' : ''}>📌 В планах</option>
@@ -80,40 +142,25 @@ function renderList(games) {
 
   return `
     <div class="admin-toolbar">
-      <input id="adminSearch" type="text" placeholder="🔍 Поиск по названию..." autocomplete="off">
+      <input id="adminSearch" type="text" placeholder="🔍 Поиск по названию или жанру..." autocomplete="off">
+      <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; white-space:nowrap;">
+        <input type="checkbox" id="adminOnlyPending"> только черновик
+      </label>
       <button class="btn-action" id="adminLogoutBtn" style="height:36px; padding:0 14px; font-size:12px; background:transparent; color:var(--muted);">🚪 Выйти</button>
     </div>
 
-    <div class="admin-meta-info" style="margin-bottom:12px; display:flex; flex-direction:column; gap:10px;">
-      <div><b>Для стримера без доступа к репе:</b> статусы и новые игры хранятся в удалённом JSON. Рекомендуемое хранилище — <b>Pantry</b> (getpantry.cloud, бесплатная запись из браузера).</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <span style="font-size:11px; min-width:70px;">Статусы:</span>
-        <input id="remoteUrlInput" type="text" value="${esc(remoteUrl)}" placeholder="https://getpantry.cloud/apiv1/pantry/ID/basket/mikkleo-statuses" style="flex:1; min-width:180px; height:36px; padding:0 12px; border-radius:10px; background:var(--card); border:1px solid var(--border); color:var(--text); font-size:12px;">
-        <button class="btn-action" id="saveRemoteUrlBtn" style="height:36px;">💾 URL</button>
-        <button class="btn-action" id="exportToRemoteBtn" style="height:36px; background:rgba(124,255,178,.15); color:var(--accent2); border-color:rgba(124,255,178,.3);">⬆️ Статусы</button>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <span style="font-size:11px; min-width:70px;">Игры Playnite:</span>
-        <input id="remoteGamesUrlInput" type="text" value="${esc(remoteGamesUrl)}" placeholder="https://getpantry.cloud/apiv1/pantry/ID/basket/mikkleo-games" style="flex:1; min-width:180px; height:36px; padding:0 12px; border-radius:10px; background:var(--card); border:1px solid var(--border); color:var(--text); font-size:12px;">
-        <button class="btn-action" id="saveRemoteGamesUrlBtn" style="height:36px;">💾 URL</button>
-      </div>
-      <div style="font-size:11px; color:var(--muted); line-height:1.4;">
-        Статусы: <b>${esc(remoteUrl || './data/overrides.json')}</b> | Игры: <b>${esc(remoteGamesUrl || '(не задано)')}</b><br>
-        Скрипт для заливки игр без репы: <code>python scripts/upload_playnite_remote.py --input library.json --remote-url https://getpantry.cloud/apiv1/pantry/ID/basket/mikkleo-games</code><br>
-        Инструкция: <code>PLAYNITE.md</code> и <code>STREAMER_NO_REPO.md</code>
-      </div>
-    </div>
+    ${renderSheetBlock(games)}
 
     <div class="admin-list" id="adminList">${html}</div>
     <div class="admin-meta-info">
-      Локальных правок: <b>${totalOverrides}</b> · Скрыто от зрителей: <b>${hiddenCount}</b>.
-      Правки хранятся только в этом браузере до заливки (⬆️ Статусы — тогда статусы и скрытые игры увидят все).
-      Скачайте JSON, чтобы перенести на другое устройство. Для публикации без доступа к репе — используй удалённый URL выше.
+      Локальных правок (черновик): <b>${totalOverrides}</b> · Скрыто от зрителей: <b>${hiddenCount}</b>.
+      Черновик хранится только в этом браузере — зрители увидят изменения после переноса в таблицу.
+      «💾 Скачать JSON» — резервная копия черновика / перенос на другое устройство.
     </div>
   `;
 }
 
-export function createAdminPanel({ games, onDataChanged, showToast }) {
+export function createAdminPanel({ games, onDataChanged, onReloadRemote, showToast }) {
   const backEl = document.getElementById('adminBack');
   const contentEl = document.getElementById('adminContent');
 
@@ -188,7 +235,7 @@ export function createAdminPanel({ games, onDataChanged, showToast }) {
   }
 
   function confirmReset() {
-    if (!confirm('Удалить ВСЕ локальные правки? Это необратимо.')) return;
+    if (!confirm('Удалить ВСЕ локальные правки (черновик)? Таблицу это не трогает.')) return;
     try {
       localStorage.removeItem(STORAGE_KEYS.OVERRIDES);
       clearOverridesCache();
@@ -196,6 +243,55 @@ export function createAdminPanel({ games, onDataChanged, showToast }) {
     onDataChanged();
     render();
     showToast('Локальные правки сброшены');
+  }
+
+  async function copyForSheet() {
+    const pending = pendingOverrides(games);
+    if (!Object.keys(pending).length) {
+      showToast('Нет правок, отличающихся от таблицы');
+      return;
+    }
+    // Для вставки в Google Таблицу удобнее TSV: Ctrl+V раскладывает по колонкам без диалогов
+    const csv = overridesToCsvRows(pending, games);
+    const tsv = csv.split('\n').slice(1) // без заголовка — в таблице он уже есть
+      .map(line => {
+        // простой CSV→TSV: значения без запятых внутри (названия с запятыми были в кавычках)
+        const cells = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (inQ) {
+            if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+            else cur += ch;
+          } else if (ch === '"') inQ = true;
+          else if (ch === ',') { cells.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        cells.push(cur);
+        return cells.join('\t');
+      }).join('\n');
+    const ok = await copyText(tsv);
+    const n = Object.keys(pending).length;
+    showToast(ok
+      ? `Скопировано ${n} строк — вставь в таблицу (Ctrl+V) в первую пустую строку`
+      : 'Не удалось скопировать — скачай JSON через 💾');
+  }
+
+  function applyListFilter() {
+    const search = document.getElementById('adminSearch');
+    const onlyPending = document.getElementById('adminOnlyPending')?.checked;
+    const q = (search?.value || '').toLowerCase().trim();
+    const genreTerms = q ? expandGenreQuery(q) : [];
+    const pending = onlyPending ? pendingOverrides(games) : null;
+    contentEl.querySelectorAll('.admin-row').forEach(r => {
+      const genre = r.dataset.genre || '';
+      const hitText = !q
+        || r.dataset.title.includes(q)
+        || genre.includes(q)
+        || genreTerms.some(t => genre.includes(t));
+      const hitPending = !pending || !!pending[r.dataset.id];
+      r.style.display = hitText && hitPending ? '' : 'none';
+    });
   }
 
   function render() {
@@ -214,83 +310,61 @@ export function createAdminPanel({ games, onDataChanged, showToast }) {
       return;
     }
 
+    // сохраняем поисковый запрос между перерисовками
+    const prevQuery = document.getElementById('adminSearch')?.value || '';
+    const prevOnlyPending = !!document.getElementById('adminOnlyPending')?.checked;
     contentEl.innerHTML = renderList(games);
 
     // Search filter — O(n) hide/show, not re-render. Ищет и по названию,
     // и по жанру (с алиасами: «шутер» найдёт строки с жанром Shooter).
     const search = document.getElementById('adminSearch');
+    const onlyPendingEl = document.getElementById('adminOnlyPending');
     if (search) {
-      search.addEventListener('input', () => {
-        const q = search.value.toLowerCase().trim();
-        const genreTerms = q ? expandGenreQuery(q) : [];
-        contentEl.querySelectorAll('.admin-row').forEach(r => {
-          const genre = r.dataset.genre || '';
-          const hit = !q
-            || r.dataset.title.includes(q)
-            || genre.includes(q)
-            || genreTerms.some(t => genre.includes(t));
-          r.style.display = hit ? '' : 'none';
-        });
-      });
+      search.value = prevQuery;
+      search.addEventListener('input', applyListFilter);
     }
+    if (onlyPendingEl) {
+      onlyPendingEl.checked = prevOnlyPending;
+      onlyPendingEl.addEventListener('change', applyListFilter);
+    }
+    if (prevQuery || prevOnlyPending) applyListFilter();
 
     document.getElementById('adminLogoutBtn')?.addEventListener('click', logout);
 
-    // Remote URL handling for streamer without repo access
-    const remoteInput = document.getElementById('remoteUrlInput');
-    const remoteGamesInput = document.getElementById('remoteGamesUrlInput');
-    const saveRemoteBtn = document.getElementById('saveRemoteUrlBtn');
-    const saveRemoteGamesBtn = document.getElementById('saveRemoteGamesUrlBtn');
-    const exportRemoteBtn = document.getElementById('exportToRemoteBtn');
+    // --- Google Таблица ---
+    document.getElementById('copySheetRowsBtn')?.addEventListener('click', copyForSheet);
 
-    if (saveRemoteBtn && remoteInput) {
-      saveRemoteBtn.addEventListener('click', () => {
-        const url = remoteInput.value.trim();
-        try {
-          if (url) localStorage.setItem('mikkleo_remote_overrides_url', url);
-          else localStorage.removeItem('mikkleo_remote_overrides_url');
-          showToast(url ? 'URL статусов сохранён' : 'URL статусов очищен');
-        } catch {}
-      });
-    }
+    document.getElementById('reloadSheetBtn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = '⏳ Обновляю…';
+      try {
+        if (onReloadRemote) await onReloadRemote();
+        const info = getRemoteInfo();
+        showToast(info.source === 'sheet' && info.sheetOk
+          ? `Таблица обновлена: ${info.statuses} игр со статусами`
+          : (info.error || 'Таблица недоступна'));
+      } finally {
+        render();
+      }
+    });
 
-    if (saveRemoteGamesBtn && remoteGamesInput) {
-      saveRemoteGamesBtn.addEventListener('click', () => {
-        const url = remoteGamesInput.value.trim();
-        try {
-          if (url) localStorage.setItem('mikkleo_remote_games_url', url);
-          else localStorage.removeItem('mikkleo_remote_games_url');
-          showToast(url ? 'URL игр сохранён — перезагрузи страницу' : 'URL игр очищен');
-        } catch {}
-      });
-    }
-
-    if (exportRemoteBtn) {
-      exportRemoteBtn.addEventListener('click', async () => {
-        // URL для заливки: то, что сейчас в поле > localStorage > data/remote.json
-        let url = (remoteInput && remoteInput.value.trim()) || '';
-        if (!url) {
-          try { url = localStorage.getItem('mikkleo_remote_overrides_url') || ''; } catch {}
-        }
-        if (!url) url = getRemoteOverridesUrl() || '';
-        if (!url) {
-          showToast('Сначала сохрани URL удалённого хранилища (или пропиши его в data/remote.json)');
-          return;
-        }
-        const data = loadOverrides();
-        if (!Object.keys(data).length) {
-          const ok = confirm('Локально правок нет. Заливка ПОЛНОСТЬЮ ЗАМЕНИТ удалённое хранилище пустым набором — удалённые статусы и скрытые метки пропадут у зрителей. Продолжить?');
-          if (!ok) return;
-        }
-        showToast('Заливаю на ' + url + ' ...');
-        const result = await uploadJsonToRemote(url, data);
-        if (result.ok) {
-          showToast('✓ Удалённо сохранено! (' + result.method + ' → ' + result.provider + ') Зрители увидят после перезагрузки');
-        } else {
-          showToast(explainUploadFailure(result));
-        }
-      });
-    }
+    const urlRow = document.getElementById('sheetUrlRow');
+    document.getElementById('toggleSheetUrlBtn')?.addEventListener('click', () => {
+      if (!urlRow) return;
+      urlRow.style.display = urlRow.style.display === 'none' ? 'flex' : 'none';
+    });
+    const sheetInput = document.getElementById('sheetUrlInput');
+    document.getElementById('saveSheetUrlBtn')?.addEventListener('click', async () => {
+      const url = (sheetInput?.value || '').trim();
+      try {
+        if (url) localStorage.setItem(STORAGE_KEYS.SHEET_URL, url);
+        else localStorage.removeItem(STORAGE_KEYS.SHEET_URL);
+      } catch {}
+      showToast(url ? 'URL таблицы сохранён в этом браузере' : 'Ручной URL очищен — используется data/remote.json');
+      if (onReloadRemote) await onReloadRemote();
+      render();
+    });
 
     // Delegated handlers for performance
     contentEl.querySelectorAll('.admin-row').forEach(row => {
@@ -310,6 +384,7 @@ export function createAdminPanel({ games, onDataChanged, showToast }) {
           // lightweight UI update: mark row
           if (overrides[id]) row.classList.add('has-override');
           else row.classList.remove('has-override');
+          updatePendingBadge();
         });
       }
       row.querySelectorAll('.admin-flag').forEach(btn => {
@@ -320,10 +395,10 @@ export function createAdminPanel({ games, onDataChanged, showToast }) {
           const overrides = loadOverrides();
           if (!overrides[id]) overrides[id] = {};
           const current = getEffectiveFlag(gameObj, flag);
-          const base = getBaseFlag(gameObj, flag); // remote -> дефолт каталога
+          const base = getBaseFlag(gameObj, flag); // таблица -> дефолт каталога
           const target = !current;
           // Локальный оверрайд нужен только если его значение отличается от базового
-          // (иначе он бессмысленный). Так можно и СНЯТЬ удалённый флаг (local=false при
+          // (иначе он бессмысленный). Так можно и СНЯТЬ флаг из таблицы (local=false при
           // remote=true), и удалить свой ранее выставленный локальный флаг.
           if (target === base) delete overrides[id][flag];
           else overrides[id][flag] = target;
@@ -336,9 +411,19 @@ export function createAdminPanel({ games, onDataChanged, showToast }) {
           if (overrides[id]) row.classList.add('has-override');
           else row.classList.remove('has-override');
           onDataChanged();
+          updatePendingBadge();
         });
       });
     });
+  }
+
+  /** Обновляет счётчик на кнопке «Скопировать для таблицы» без полной перерисовки списка */
+  function updatePendingBadge() {
+    const btn = document.getElementById('copySheetRowsBtn');
+    if (!btn) return;
+    const n = Object.keys(pendingOverrides(games)).length;
+    btn.disabled = !n;
+    btn.textContent = '📋 Скопировать для таблицы' + (n ? ` (${n})` : '');
   }
 
   // Attach global events (only once)

@@ -50,7 +50,7 @@ def normalize_game(g: dict, idx: int) -> dict:
 
     # status: allow None or one of known, else None (means not started)
     status = g.get("status")
-    if status not in (None, "none", "completed", "in_progress", "planned"):
+    if status not in (None, "none", "completed", "in_progress", "planned", "dropped", "on_hold"):
         g["status"] = None
     else:
         # normalize string "none" -> None? Keep as "none" for backward compat,
