@@ -60,7 +60,9 @@ export const STORAGE_KEYS = {
   ADMIN_PIN: 'mikkleo_admin_pin_hash_v1',
   VIEW_MODE: 'mikkleo_view_mode',
   THEME: 'mikkleo_theme',
-  STREAM_CACHE: 'mikkleo_stream_cache'
+  STREAM_CACHE: 'mikkleo_stream_cache',
+  // Ручной URL Google Таблицы (для теста своей копии); по умолчанию берётся из data/remote.json
+  SHEET_URL: 'mikkleo_sheet_url'
 };
 
 export const TWITCH = {

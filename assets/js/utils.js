@@ -31,6 +31,40 @@ export function expandQuery(q) {
 }
 
 /**
+ * Нормализованный ключ названия для сопоставления игр между источниками
+ * (каталог ↔ таблица ↔ Playnite): только буквы/цифры, без регистра.
+ * Та же логика, что normalize_title() в scripts/*.py.
+ */
+export function normTitle(s) {
+  return String(s || '').replace(/[^0-9a-zA-Zа-яА-ЯёЁ]/g, '').toLowerCase();
+}
+
+/**
+ * Детерминированный slug из названия — используется как id для игр, добавленных
+ * вне репозитория (таблица / Playnite). Совпадает со slugify() в scripts/*.py,
+ * поэтому id не меняется, когда игра позже попадает в data/games.json.
+ */
+export function slugify(str) {
+  return String(str || '').toLowerCase()
+    .replace(/[^0-9a-zA-Zа-яА-ЯёЁ]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 64) || 'game';
+}
+
+/** slug, не совпадающий ни с одним id из usedIds (добавляет -2, -3, …) */
+export function uniqueSlug(title, usedIds) {
+  const base = slugify(title);
+  let id = base;
+  let n = 1;
+  while (usedIds.has(id)) {
+    n++;
+    id = `${base}-${n}`;
+  }
+  return id;
+}
+
+/**
  * Simple non-crypto hash for PIN — deterrent only, data is local anyway.
  */
 export function hashPin(pin) {

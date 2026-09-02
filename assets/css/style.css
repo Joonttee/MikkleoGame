@@ -290,6 +290,7 @@ html[data-theme="arctic"] .admin-fab{background:rgba(255,255,255,.95)}
 .admin-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;padding:12px;background:var(--card2);border:1px solid var(--border);border-radius:14px}
 .admin-toolbar input{flex:1;min-width:200px;height:38px;padding:0 14px;border-radius:10px;background:var(--card);border:1px solid var(--border);color:var(--text);font-size:13px;outline:none}
 .admin-toolbar input:focus{border-color:var(--accent)}
+.admin-toolbar input[type=checkbox]{flex:0 0 auto;width:16px;height:16px;min-width:0;padding:0;margin:0;accent-color:var(--accent);cursor:pointer}
 .admin-list{display:flex;flex-direction:column;gap:6px}
 .admin-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:12px;padding:8px 12px;background:var(--card);border:1px solid var(--border);border-radius:12px;transition:border-color .15s ease}
 .admin-row:hover{border-color:var(--accent)}

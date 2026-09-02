@@ -4,7 +4,7 @@
  */
 import { STORAGE_KEYS, UI } from './config.js';
 import { esc, debounce } from './utils.js';
-import { loadOverrides, clearOverridesCache, loadRemoteOverrides, getRemoteGamesRaw, isAdmin, getEffectiveFlag } from './storage.js';
+import { clearOverridesCache, loadRemoteOverrides, applyRemote, refreshRemote, isAdmin, getEffectiveFlag } from './storage.js';
 import { initTheme, setTheme } from './theme.js';
 import { initTwitchStatus } from './twitch.js';
 import { filterGames, sortGames } from './filters.js';
@@ -13,7 +13,6 @@ import { computeGenreGroupCounts } from './genres.js';
 import { renderGrid, renderGenreBreakdown, updateStats } from './render.js';
 import { initModal } from './modal.js';
 import { createAdminPanel } from './admin.js';
-import { convertPlayniteToMikkleo, parsePlayniteJson } from './playnite.js';
 
 // ---------------------------------------------------------
 // Data loading — try fetch data/games.json, fallback to bundled data.js
@@ -198,47 +197,46 @@ function render() {
 // Modal init placeholder
 let modalApi = { openModal: () => {}, closeModal: () => {} };
 
+/**
+ * Домерживает в GAMES новые игры из таблицы (не трогая существующие). Массив GAMES
+ * мутируется на месте — на него же ссылается админка, поэтому там новые игры тоже видны.
+ */
+function mergeSheetGames(newGames) {
+  if (!newGames || !newGames.length) return 0;
+  const ids = new Set(GAMES.map(g => g.id));
+  let added = 0;
+  for (const g of newGames) {
+    if (ids.has(g.id)) continue;
+    ids.add(g.id);
+    GAMES.push(g);
+    added++;
+  }
+  if (added) console.log(`[sheet] +${added} new games from Google Sheet`);
+  return added;
+}
+
+/** Перечитать таблицу без перезагрузки (кнопка в админке) */
+async function reloadRemote() {
+  const newGames = await refreshRemote(GAMES);
+  mergeSheetGames(newGames);
+  clearOverridesCache();
+  applyFilters();
+}
+
 // Init app after data loaded
 async function init() {
   cacheDom();
-  // Параллельно грузим игры и удалённые оверрайды/игры (для стримера без доступа к репе)
+  // Параллельно грузим каталог и удалённые статусы (Google Таблица — для стримера/модеров
+  // без доступа к репе; см. STREAMER_NO_REPO.md)
   const [games] = await Promise.all([
     loadGames(),
     loadRemoteOverrides()
   ]);
   GAMES = games;
 
-  // Мерджим удалённые игры из Playnite (если стример без доступа залил library.json в pantry/gist)
-  try {
-    const remoteRaw = getRemoteGamesRaw();
-    if (remoteRaw) {
-      const playniteArray = parsePlayniteJson(remoteRaw);
-      if (playniteArray && playniteArray.length) {
-        const existingIds = new Set(GAMES.map(g => g.id));
-        const existingNorms = new Set(GAMES.map(g => (g.title || '').replace(/[^0-9a-zA-Zа-яА-ЯёЁ]/g, '').toLowerCase()));
-        // Если массив уже в формате Mikkleo (есть title+id), просто мерджим, иначе конвертим из Playnite.
-        // Формат определяем по РАСПАРСЕННОМУ массиву (parsePlayniteJson уже развернул
-        // обёртки вида { games: [...] }, в т.ч. от Pantry), а не по сырому remoteRaw.
-        const first = playniteArray[0];
-        const isMikkleoFormat = first && first.title !== undefined && first.id !== undefined;
-        let converted = [];
-        if (isMikkleoFormat) {
-          converted = playniteArray.filter(r => {
-            const norm = (r.title || '').replace(/[^0-9a-zA-Zа-яА-ЯёЁ]/g, '').toLowerCase();
-            return norm && !existingNorms.has(norm);
-          });
-        } else {
-          converted = convertPlayniteToMikkleo(playniteArray, existingIds, existingNorms);
-        }
-        if (converted.length) {
-          console.log(`[remote games] +${converted.length} new games from remote`);
-          GAMES = [...GAMES, ...converted];
-        }
-      }
-    }
-  } catch (e) {
-    console.warn('remote games merge failed', e);
-  }
+  // Сопоставляем строки таблицы с каталогом. Строки с названиями, которых нет в
+  // data/games.json, становятся новыми играми (без обложки — инициалы).
+  mergeSheetGames(applyRemote(GAMES));
 
   if (!GAMES.length) {
     if (els.grid) {
@@ -318,6 +316,7 @@ async function init() {
       // re-apply filters to reflect new status
       applyFilters();
     },
+    onReloadRemote: reloadRemote,
     showToast
   });
   adminPanel.applyAdminVisibility();
