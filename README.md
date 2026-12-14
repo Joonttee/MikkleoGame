@@ -75,6 +75,11 @@
 
 ---
 
+## 🧩 Мульти-стример (в разработке)
+
+Данные по стримерам лежат в `data/<streamer>/games.json`, реестр — в `data/streamers.json`.
+Серверная часть (вход владельца через Twitch, API, синхронизация с Google Sheets): см. **[server/README.md](server/README.md)**.
+
 ## 🚀 Локальный запуск
 
 Просто откройте `index.html` через HTTP-сервер (из-за ESM и fetch нужен сервер, не `file://`):

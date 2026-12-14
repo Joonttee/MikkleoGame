@@ -27,3 +27,9 @@ dist/
 
 # Local overrides export
 mikkleo-overrides.json
+
+# Серверный конфиг с секретами (Twitch, подпись сессий, ключ Google)
+server/config/config.php
+data/*/sync_state.json
+*.tmp
+*.lock

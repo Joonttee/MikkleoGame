@@ -1,0 +1,24 @@
+{
+  "streamers": [
+    {
+      "id": "mikkleo",
+      "name": "MikkleoVT",
+      "host": "mikkleo.strimpolka.ru",
+      "twitch_login": "mikkleovt",
+      "twitch_id": null,
+      "sheet_id": null,
+      "sheet_tab": "Games",
+      "theme": "cyan"
+    },
+    {
+      "id": "lunar1ya",
+      "name": "Lunar1ya",
+      "host": "lunar1ya.strimpolka.ru",
+      "twitch_login": "lunar1ya",
+      "twitch_id": null,
+      "sheet_id": null,
+      "sheet_tab": "Games",
+      "theme": "violet"
+    }
+  ]
+}
