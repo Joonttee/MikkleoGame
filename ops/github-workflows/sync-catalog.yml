@@ -2,7 +2,7 @@ name: Sync catalog (games + YouTube playlists)
 
 # Автоматизация:
 # 1) Подтягивает новые игры, которые стример залил без доступа к репе
-#    (Pantry/jsonbin, см. data/remote.json -> gamesUrl, upload_playnite_remote.py / uploader.html)
+#    (Pantry/jsonbin, см. data/remote.json -> gamesUrl)
 #    в data/games.json (git-история, обложки, флаги MP/Coop).
 # 2) Сопоставляет игры с плейлистами YouTube-канала @mikkleostream — БЕЗ
 #    ключей и аккаунтов, парсит публичную страницу /playlists (опционально

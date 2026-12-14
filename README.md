@@ -219,8 +219,7 @@ python scripts/sync_covers.py
 коммитит изменения прямо в текущую ветку:
 
 1. **`sync_remote_games.py`** — подтягивает новые игры из `gamesUrl`
-   (`data/remote.json`), которые стример залил через `upload_playnite_remote.py`
-   / `uploader.html` без доступа к репе, и аддитивно мержит их в `data/games.json`.
+   (`data/remote.json`) и аддитивно мержит их в `data/games.json`.
 2. **`apply_multiplayer_flags.py`** — проставляет курируемые флаги 🕹️/🤝 из
    `data/mp_coop.json` (если добавили туда новый тайтл вручную).
 3. **`sync_youtube_playlists.py`** — парсит публичную страницу плейлистов
@@ -235,8 +234,9 @@ python scripts/sync_covers.py
 
 ### Настройка (один раз)
 
-1. **`data/remote.json`** уже настроен на Pantry (см. `STREAMER_NO_REPO.md`) —
-   отдельных действий не требуется, если стример уже туда заливает игры.
+1. **`data/remote.json`** — адреса удалённого хранилища (Pantry). Старый способ
+   заливки игр из Playnite удалён; новые игры добавляются через админку на сайте
+   (см. `server/README.md`).
 2. Ничего дополнительно ставить/заводить не нужно — все скрипты на stdlib
    Python, ключи/аккаунты не требуются. `permissions: contents: write` уже
    прописаны в workflow (нужно для `git push` от `GITHUB_TOKEN`).
