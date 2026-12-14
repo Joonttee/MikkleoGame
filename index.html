@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mikkleo Games — Коллекция игр MikkleoVT</title>
-<meta name="description" content="Каталог стримов, прохождений и игровых проектов MikkleoVT — поиск, фильтры, статусы, топ жанров.">
+<title>Коллекция игр</title>
+<meta name="description" content="Каталог стримов, прохождений и игровых проектов — поиск, фильтры, статусы, топ жанров.">
 <meta name="theme-color" content="#070D1A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,8 +20,8 @@
 <header class="header">
   <div class="header-inner">
     <a href="#" class="logo">
-      <div class="logo-mark">M</div>
-      <span>MIKKLEO GAMES</span>
+      <div class="logo-mark" id="logoMark">M</div>
+      <span id="logoText">GAMES</span>
     </a>
 
     <div class="search-wrap">
@@ -32,7 +32,7 @@
     </div>
 
     <div class="theme-picker" aria-label="Выбор темы">
-      <button class="theme-btn theme-cyan active" title="Cyan Cyber" data-theme="cyan" aria-label="Cyan"></button>
+      <button class="theme-btn theme-cyan" title="Cyan Cyber" data-theme="cyan" aria-label="Cyan"></button>
       <button class="theme-btn theme-pink" title="Neon Pink" data-theme="pink" aria-label="Pink"></button>
       <button class="theme-btn theme-oled" title="OLED Black" data-theme="oled" aria-label="OLED"></button>
       <button class="theme-btn theme-amber" title="Amber Fire" data-theme="amber" aria-label="Amber"></button>
@@ -40,15 +40,17 @@
       <button class="theme-btn theme-lavender" title="Lavender Dream" data-theme="lavender" aria-label="Lavender"></button>
       <button class="theme-btn theme-arctic" title="Arctic Light" data-theme="arctic" aria-label="Arctic"></button>
     </div>
+
+    <a id="loginLink" class="login-link" href="api/auth_login.php" hidden>Войти через Twitch</a>
   </div>
 </header>
 
 <div class="hero-container">
   <div class="hero-card">
-    <img src="./assets/img/hero.jpg" alt="Mikkleo Games Header Banner" class="hero-img" decoding="async" fetchpriority="high">
+    <img id="heroImg" src="./assets/img/hero.jpg" alt="" class="hero-img" decoding="async" fetchpriority="high">
     <div class="hero-overlay">
-      <h1 class="hero-title">Моя коллекция игр</h1>
-      <p class="hero-subtitle">Каталог стримов, прохождений и игровых проектов MikkleoVT</p>
+      <h1 class="hero-title" id="pageTitle">Коллекция игр</h1>
+      <p class="hero-subtitle" id="pageSubtitle"></p>
       <div class="hero-badges">
         <div class="badge-stat">🎮 Всего игр: <strong id="heroStatTotal">0</strong></div>
         <div class="badge-stat">⏳ В процессе: <strong id="heroStatInProgress">0</strong></div>
@@ -63,38 +65,14 @@
   <aside class="sidebar">
     <div class="profile-card">
       <div class="profile-avatar-wrap">
-        <img src="./assets/img/mikkleo-avatar.jpg" class="profile-avatar" alt="MikkleoVT" decoding="async" onerror="this.src='https://static-cdn.jtvnw.net/jtv_user_pictures/b8489b38-68e8-4220-b257-b451f26cf0c9-profile_image-300x300.png'">
+        <img id="streamerAvatar" src="./assets/img/mikkleo-avatar.jpg" class="profile-avatar" alt="" decoding="async">
         <div id="streamIndicator" class="status-indicator" title="Статус стрима"></div>
       </div>
       <div>
-        <div class="profile-name">MikkleoVT</div>
-        <div style="font-size: 11px; color: var(--muted); margin-top: 2px;">Стример & Контент-мейкер</div>
+        <div class="profile-name" id="streamerName"></div>
         <div id="streamStatusText" class="profile-stream-status">Оффлайн</div>
       </div>
-
-      <div class="social-grid">
-        <a id="socialTwitchLink" href="https://www.twitch.tv/mikkleovt" target="_blank" rel="noopener" class="social-link social-tw">
-          <img src="https://cdn.simpleicons.org/twitch/C9A6FF" width="12" height="12" alt="">Twitch
-        </a>
-        <a href="https://telegram.me/mikkleo" target="_blank" rel="noopener" class="social-link social-tg">
-          <img src="https://cdn.simpleicons.org/telegram/2AABEE" width="12" height="12" alt="">TG
-        </a>
-        <a href="https://www.youtube.com/@mikkleostream" target="_blank" rel="noopener" class="social-link social-yt">
-          <img src="https://cdn.simpleicons.org/youtube/FF0000" width="12" height="12" alt="">YT
-        </a>
-        <a href="https://vk.com/mikkleo" target="_blank" rel="noopener" class="social-link social-vk">
-          <img src="https://cdn.simpleicons.org/vk/4A90E2" width="12" height="12" alt="">VK
-        </a>
-        <a href="https://boosty.to/mikkleo" target="_blank" rel="noopener" class="social-link social-boosty">
-          <img src="https://cdn.simpleicons.org/boosty/FF6A00" width="12" height="12" alt="">Boosty
-        </a>
-        <a href="https://steamcommunity.com/id/mikkleo/" target="_blank" rel="noopener" class="social-link social-steam">
-          <img src="https://cdn.simpleicons.org/steam/66C0F4" width="12" height="12" alt="">Steam
-        </a>
-        <a href="https://www.donationalerts.com/r/mikkleo" target="_blank" rel="noopener" class="social-link social-da">
-          <img src="https://cdn.simpleicons.org/kofi/FF5E5B" width="12" height="12" alt="">Донат
-        </a>
-      </div>
+      <div class="social-grid" id="socialGrid"></div>
     </div>
 
     <div class="stats-card">
@@ -106,7 +84,6 @@
       <div class="progress-bar-bg">
         <div id="statProgressBar" class="progress-bar-fill"></div>
       </div>
-
       <div class="stat-row" style="margin-top:4px;">
         <span>Всего в каталоге</span>
         <span class="stat-val highlight" id="statTotal">0</span>
@@ -115,13 +92,19 @@
         <span>Найдено по фильтрам</span>
         <span class="stat-val" id="statFiltered">0</span>
       </div>
-
       <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing:0.04em; color: var(--muted); margin-top: 8px;">Топ жанров</div>
       <div id="genreBreakdown" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
   </aside>
 
   <main>
+    <div id="ownerBar" class="owner-bar" hidden>
+      <span class="owner-badge">✏️ Режим владельца</span>
+      <button id="addGameBtn" class="btn-action owner-primary">＋ Добавить игру</button>
+      <button id="syncBtn" class="btn-action">🔄 Синхронизировать с таблицей</button>
+      <button id="logoutBtn" class="btn-action">Выйти</button>
+    </div>
+
     <div class="tabs-bar" role="tablist">
       <button id="tab-all" class="tab-btn active-all" data-tab="all">🎮 Все игры</button>
       <button id="tab-in_progress" class="tab-btn" data-tab="in_progress">⏳ В процессе</button>
@@ -129,7 +112,7 @@
       <button id="tab-planned" class="tab-btn" data-tab="planned">📌 В планах</button>
       <button id="tab-dropped" class="tab-btn" data-tab="dropped">❌ Брошено</button>
       <button id="tab-on_hold" class="tab-btn" data-tab="on_hold">⏸️ Приостановлено</button>
-      <button id="tab-gacha" class="tab-btn" data-tab="gacha">💫 Гача</button>
+      <button id="tab-gacha" class="tab-btn" data-tab="gacha" hidden>💫 Гача</button>
       <button id="tab-mp" class="tab-btn" data-tab="mp">🕹️ MP</button>
       <button id="tab-coop" class="tab-btn" data-tab="coop">🤝 Coop</button>
     </div>
@@ -137,8 +120,6 @@
     <div class="controls-bar">
       <div class="filter-group">
         <select id="genreSelect" class="select-custom" aria-label="Фильтр по жанру">
-          <!-- Остальные жанры заполняются динамически из данных каталога (app.js):
-               только жанры, которые реально есть, с количеством игр -->
           <option value="all">Все жанры</option>
         </select>
 
@@ -173,10 +154,10 @@
   </main>
 </div>
 
-<!-- Game Details Modal -->
+<!-- Модалка игры: просмотр для зрителя, форма для владельца -->
 <div class="modal-back" id="modalBack" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="modal">
-    <div class="modal-header-banner" id="modalBanner">
+    <div class="modal-header-banner">
       <button class="modal-close" id="modalClose" aria-label="Закрыть">✕</button>
       <img id="modalImgBg" class="modal-cover-bg" alt="" style="display:none;">
       <img id="modalImgMain" class="modal-main-img" alt="" style="display:none;">
@@ -186,67 +167,14 @@
       <h2 class="modal-title" id="modalTitle"></h2>
       <div class="modal-alt-title" id="modalAltTitle"></div>
       <div class="modal-badges" id="modalBadges"></div>
-      <div class="modal-links">
-        <a id="modalSteamLink" href="#" target="_blank" rel="noopener" class="btn-action">🛒 Открыть в Steam</a>
-        <a id="modalYtLink" href="#" target="_blank" rel="noopener" class="btn-action">🎬 Прохождение на YouTube</a>
-        <button id="modalShareBtn" class="btn-action" style="background:rgba(107,231,255,0.15); color:var(--accent);">🔗 Поделиться ссылкой</button>
-      </div>
+      <div id="modalBody"></div>
     </div>
   </div>
 </div>
 
-<div id="toast" class="toast" role="status" aria-live="polite">Ссылка скопирована в буфер обмена!</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <button id="backToTop" class="back-to-top" title="Наверх" aria-label="Наверх">↑</button>
-<button id="adminFab" class="admin-fab" title="Админ-панель" aria-label="Админ-панель">⚙</button>
-
-<!-- Admin Modal -->
-<div class="modal-back" id="adminBack" role="dialog" aria-modal="true">
-  <div class="admin-modal">
-    <div class="admin-modal-header">
-      <div class="admin-modal-title">⚙️ Админ-панель стримера</div>
-      <div class="admin-modal-actions">
-        <button class="btn-action" id="adminExportBtn" style="height:36px; padding:0 14px; font-size:12px;">💾 Скачать JSON</button>
-        <button class="btn-action" id="adminResetBtn" style="height:36px; padding:0 14px; font-size:12px; background:rgba(255,96,168,0.15); color:var(--accent3); border-color:rgba(255,96,168,0.3);">🗑 Сброс</button>
-        <button class="btn-action" id="adminCloseBtn" style="height:36px; padding:0 14px; font-size:12px;">✕ Закрыть</button>
-      </div>
-    </div>
-    <div class="admin-modal-body">
-      <div id="adminContent"></div>
-    </div>
-  </div>
-</div>
 
 <script type="module" src="./assets/js/app.js"></script>
-<script>
-// Fallback: wire theme buttons if module not loaded yet (progressive enhancement)
-document.querySelectorAll('.theme-btn[data-theme]').forEach(btn=>{
-  btn.addEventListener('click', ()=>{
-    const th = btn.dataset.theme;
-    if (window.setTheme) window.setTheme(th);
-    else {
-      document.documentElement.setAttribute('data-theme', th);
-      try{localStorage.setItem('mikkleo_theme', th)}catch{}
-      document.querySelectorAll('.theme-btn').forEach(b=>b.classList.toggle('active', b===btn));
-    }
-  });
-});
-document.querySelectorAll('.tab-btn[data-tab]').forEach(btn=>{
-  btn.addEventListener('click', ()=>{
-    if (window.setTab) window.setTab(btn.dataset.tab);
-  });
-});
-document.getElementById('adminFab')?.addEventListener('click', ()=>{
-  if (window.openAdminPanel) window.openAdminPanel();
-});
-document.getElementById('adminCloseBtn')?.addEventListener('click', ()=>{
-  if (window.closeAdminPanel) window.closeAdminPanel();
-});
-document.getElementById('adminExportBtn')?.addEventListener('click', ()=>{
-  if (window.exportOverrides) window.exportOverrides();
-});
-document.getElementById('adminResetBtn')?.addEventListener('click', ()=>{
-  if (window.confirmReset) window.confirmReset();
-});
-</script>
 </body>
 </html>

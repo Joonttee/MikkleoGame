@@ -3,7 +3,7 @@
  */
 import { STORAGE_KEYS } from './config.js';
 
-const THEMES = ['cyan', 'pink', 'oled', 'amber', 'emerald', 'lavender', 'arctic'];
+const THEMES = ['cyan', 'pink', 'oled', 'amber', 'emerald', 'lavender', 'arctic', 'violet'];
 
 export function setTheme(theme) {
   if (!THEMES.includes(theme)) theme = 'cyan';
@@ -16,12 +16,13 @@ export function setTheme(theme) {
   });
 }
 
-export function initTheme() {
-  let saved = 'cyan';
+/** Тема: сохранённый выбор зрителя, иначе тема стримера из реестра. */
+export function initTheme(streamerTheme = 'cyan') {
+  let saved = null;
   try {
-    saved = localStorage.getItem(STORAGE_KEYS.THEME) || 'cyan';
+    saved = localStorage.getItem(STORAGE_KEYS.THEME);
   } catch {}
-  setTheme(saved);
+  setTheme(saved || streamerTheme);
 }
 
 // Expose globally for inline onclick compatibility if needed

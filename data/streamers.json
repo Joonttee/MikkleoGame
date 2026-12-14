@@ -8,7 +8,53 @@
       "twitch_id": null,
       "sheet_id": null,
       "sheet_tab": "Games",
-      "theme": "cyan"
+      "theme": "cyan",
+      "avatar": "assets/img/mikkleo-avatar.jpg",
+      "hero": "assets/img/hero.jpg",
+      "socials": [
+        {
+          "key": "twitch",
+          "label": "Twitch",
+          "url": "https://www.twitch.tv/mikkleovt",
+          "icon": "https://cdn.simpleicons.org/twitch/C9A6FF"
+        },
+        {
+          "key": "tg",
+          "label": "TG",
+          "url": "https://telegram.me/mikkleo",
+          "icon": "https://cdn.simpleicons.org/telegram/2AABEE"
+        },
+        {
+          "key": "yt",
+          "label": "YT",
+          "url": "https://www.youtube.com/@mikkleostream",
+          "icon": "https://cdn.simpleicons.org/youtube/FF0000"
+        },
+        {
+          "key": "vk",
+          "label": "VK",
+          "url": "https://vk.com/mikkleo",
+          "icon": "https://cdn.simpleicons.org/vk/4A90E2"
+        },
+        {
+          "key": "boosty",
+          "label": "Boosty",
+          "url": "https://boosty.to/mikkleo",
+          "icon": "https://cdn.simpleicons.org/boosty/FF6A00"
+        },
+        {
+          "key": "steam",
+          "label": "Steam",
+          "url": "https://steamcommunity.com/id/mikkleo/",
+          "icon": "https://cdn.simpleicons.org/steam/66C0F4"
+        },
+        {
+          "key": "donate",
+          "label": "Донат",
+          "url": "https://www.donationalerts.com/r/mikkleo",
+          "icon": "https://cdn.simpleicons.org/kofi/FF5E5B"
+        }
+      ]
     },
     {
       "id": "lunar1ya",
@@ -18,7 +64,17 @@
       "twitch_id": null,
       "sheet_id": null,
       "sheet_tab": "Games",
-      "theme": "violet"
+      "theme": "violet",
+      "avatar": "assets/streamers/lunar1ya/avatar-320.jpg",
+      "hero": "assets/streamers/lunar1ya/hero-banner-895.jpg",
+      "socials": [
+        {
+          "key": "twitch",
+          "label": "Twitch",
+          "url": "https://www.twitch.tv/lunar1ya",
+          "icon": "https://cdn.simpleicons.org/twitch/C9A6FF"
+        }
+      ]
     }
   ]
 }

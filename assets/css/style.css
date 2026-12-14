@@ -34,6 +34,12 @@ html[data-theme="lavender"]{
   --text:#F0EBFF;--muted:#B0A6D9;--accent:#A78BFA;--accent-glow:rgba(167,139,250,.4);
   --accent2:#C4B5FD;--accent2-glow:rgba(196,181,253,.3);--accent3:#FF8FB3;--accent3-glow:rgba(255,143,179,.3);--warning:#FFD166;
 }
+/* ---------- Тема стримера Lunar1ya (violet) ---------- */
+html[data-theme="violet"]{
+  --bg:#05060f;--card:#0F1330;--card2:#161B36;--border:rgba(124,92,255,.25);--border2:rgba(124,92,255,.45);
+  --text:#e8ecff;--muted:#9aa3c7;--accent:#7c5cff;--accent-glow:rgba(124,92,255,.4);
+  --accent2:#4d9fff;--accent2-glow:rgba(77,159,255,.28);--accent3:#FF60A8;--accent3-glow:rgba(255,96,168,.25);--warning:#FFB800;
+}
 html[data-theme="arctic"]{
   --bg:#EEF3FA;--card:#FFFFFF;--card2:#E6ECF5;--border:#CBD6E4;--border2:#A9BACF;
   --text:#101B2C;--muted:#48586F;--accent:#1D4ED8;--accent-glow:rgba(37,99,235,.22);
@@ -424,3 +430,30 @@ html[data-theme="arctic"] .modal{box-shadow:0 30px 80px rgba(16,27,44,.28),0 0 3
 
 /* --- Пустое состояние --- */
 html[data-theme="arctic"] .empty{background:var(--card);border-color:var(--border2)}
+
+/* ---------- Общие правила для мульти-стример версии ---------- */
+[hidden]{display:none!important}
+
+.login-link{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
+.login-link:hover{background:rgba(124,92,255,.12)}
+
+/* Панель владельца */
+.owner-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin-bottom:14px;border:1px dashed var(--accent);border-radius:14px;background:var(--surface,rgba(22,27,54,.5))}
+.owner-badge{font-weight:800;font-size:13px;color:var(--accent2);margin-right:auto}
+.owner-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+.btn-action:disabled{opacity:.5;cursor:default}
+
+/* Форма редактирования игры */
+.owner-form{display:flex;flex-direction:column;gap:12px}
+.owner-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.owner-form input,.owner-form select,.owner-form textarea{font:inherit;font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text);background:var(--card2);border:1px solid var(--border2);border-radius:10px;padding:9px 12px;min-height:40px}
+.owner-form textarea{resize:vertical}
+.owner-form input:focus,.owner-form select:focus,.owner-form textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.owner-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.owner-checks{display:flex;flex-wrap:wrap;gap:14px}
+.owner-checks label{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--text);font-size:14px;font-weight:600}
+.owner-checks input{min-height:auto;width:16px;height:16px}
+.owner-actions{display:flex;gap:10px;flex-wrap:wrap}
+.owner-error{color:var(--accent3);font-size:13px;font-weight:700;min-height:1em;margin:0}
+.modal-desc{color:var(--muted);font-size:14px;line-height:1.5;white-space:pre-line}
+@media (max-width:560px){.owner-row{grid-template-columns:1fr}}
