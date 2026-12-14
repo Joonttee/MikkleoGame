@@ -13,7 +13,6 @@
   (создать/изменить), `api/sync.php` (ручная синхронизация с таблицей).
 - **Синхронизация с Google Sheets:** `server/lib/merge.php` (логика, без сети) и
   `server/lib/sync.php` (оркестрация). Запускается cron-ом: `server/cron/sync_all.php`.
-- **Миграция данных:** `scripts/migrate_streamers.py` (уже запущен, см. `data/`).
 
 Фронтенд (`index.html`, `assets/js/`) уже работает по этим API:
 зритель видит каталог с фильтрами и статусами; владелец видит кнопку входа через Twitch,
